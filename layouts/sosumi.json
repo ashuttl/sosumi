@@ -1,0 +1,265 @@
+{
+  "id": "root",
+  "type": "column",
+  "children": [
+    {
+      "id": "menubar",
+      "type": "block",
+      "content": {
+        "mod": "sosumi",
+        "props": {
+          "role": "menubar"
+        }
+      },
+      "size": {
+        "px": 24
+      },
+      "window_drag": true
+    },
+    {
+      "id": "screen",
+      "type": "row",
+      "resizable": false,
+      "children": [
+        {
+          "id": "desk-left",
+          "type": "block",
+          "size": {
+            "px": 8
+          },
+          "min": 0,
+          "content": {
+            "mod": "sosumi",
+            "props": {
+              "role": "desk",
+              "side": "left"
+            }
+          },
+          "max": 600
+        },
+        {
+          "id": "desk-mid",
+          "type": "column",
+          "resizable": false,
+          "children": [
+            {
+              "id": "desk-top",
+              "type": "block",
+              "size": {
+                "px": 8
+              },
+              "min": 0,
+              "content": {
+                "mod": "sosumi",
+                "props": {
+                  "role": "desk",
+                  "side": "top"
+                }
+              },
+              "max": 400
+            },
+            {
+              "id": "win",
+              "type": "column",
+              "resizable": false,
+              "children": [
+                {
+                  "id": "win-top",
+                  "type": "block",
+                  "content": {
+                    "mod": "sosumi",
+                    "props": {
+                      "role": "frame",
+                      "part": "title"
+                    }
+                  },
+                  "size": {
+                    "px": 22
+                  }
+                },
+                {
+                  "id": "win-body",
+                  "type": "row",
+                  "resizable": false,
+                  "children": [
+                    {
+                      "id": "win-left",
+                      "type": "block",
+                      "content": {
+                        "mod": "sosumi",
+                        "props": {
+                          "role": "frame",
+                          "part": "left"
+                        }
+                      },
+                      "size": {
+                        "px": 6
+                      }
+                    },
+                    {
+                      "id": "win-inner",
+                      "type": "column",
+                      "resizable": false,
+                      "children": [
+                        {
+                          "id": "tabs",
+                          "type": "block",
+                          "size": {
+                            "px": 29
+                          },
+                          "content": {
+                            "mod": "sosumi",
+                            "props": {
+                              "role": "tabs"
+                            }
+                          }
+                        },
+                        {
+                          "id": "main",
+                          "type": "block",
+                          "content": {
+                            "tab": "active",
+                            "pane": {
+                              "header": {
+                                "content": {
+                                  "mod": "sosumi",
+                                  "props": {
+                                    "role": "window"
+                                  }
+                                },
+                                "reveal": "always",
+                                "height": 21,
+                                "position": "top"
+                              },
+                              "background": "background",
+                              "border": {
+                                "width": 1,
+                                "color": "#000000"
+                              },
+                              "focus": {
+                                "width": 1,
+                                "color": "#000000"
+                              },
+                              "radius": 0,
+                              "gap": 4
+                            }
+                          },
+                          "background": "#cccccc"
+                        },
+                        {
+                          "id": "status",
+                          "type": "block",
+                          "size": {
+                            "px": 15
+                          },
+                          "content": {
+                            "mod": "sosumi",
+                            "props": {
+                              "role": "status"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "win-right",
+                      "type": "block",
+                      "content": {
+                        "mod": "sosumi",
+                        "props": {
+                          "role": "frame",
+                          "part": "right"
+                        }
+                      },
+                      "size": {
+                        "px": 7
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "win-bottom",
+                  "type": "block",
+                  "content": {
+                    "mod": "sosumi",
+                    "props": {
+                      "role": "frame",
+                      "part": "bottom"
+                    }
+                  },
+                  "size": {
+                    "px": 7
+                  }
+                },
+                {
+                  "id": "win-rest",
+                  "type": "block",
+                  "content": {
+                    "mod": "sosumi",
+                    "props": {
+                      "role": "desk",
+                      "side": "under"
+                    }
+                  },
+                  "hidden": true
+                }
+              ]
+            },
+            {
+              "id": "desk-bottom",
+              "type": "block",
+              "size": {
+                "px": 30
+              },
+              "min": 0,
+              "content": {
+                "mod": "sosumi",
+                "props": {
+                  "role": "desk",
+                  "side": "bottom"
+                }
+              },
+              "max": 600
+            }
+          ]
+        },
+        {
+          "id": "desk-right",
+          "type": "block",
+          "size": {
+            "px": 212
+          },
+          "min": 0,
+          "content": {
+            "mod": "sosumi",
+            "props": {
+              "role": "desk",
+              "side": "right"
+            }
+          },
+          "max": 900
+        }
+      ]
+    }
+  ],
+  "background": "#63639c",
+  "theme": "sosumi",
+  "font": "Monaco Pixel 9",
+  "font_size": 9,
+  "font_weight": 400,
+  "ui_font": "Charcoal Pixel 12",
+  "terminal_padding": [
+    6,
+    4
+  ],
+  "resizable": false,
+  "titlebar": "none",
+  "traffic_lights": [
+    8,
+    2
+  ],
+  "preview": "layouts/sosumi.svg",
+  "terminal_line_height": 0.9167,
+  "terminal_menu": "sosumi",
+  "toast": "sosumi"
+}

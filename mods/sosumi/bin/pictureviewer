@@ -1,0 +1,19 @@
+#!/bin/sh
+# Opens a picture in PictureViewer, in the Herdr window that is showing the Sosumi layout:
+#
+#     pictureviewer moof.png
+#
+# Each picture has a window of its own; one that is open already comes to the front. A PNG, a JPEG or a
+# GIF needs nothing more; a TIFF, a BMP or a WebP, and turning or flipping any of them, wants ImageMagick
+# (on a Mac, sips, which it has). Only pictures on this computer.
+#
+# How: a command to a mod carries only its name, so the file's path goes in the name, as the hex of its
+# bytes ("sosumi.pictureviewer-open-<hex>": menubar.js).
+set -eu
+[ $# -ge 1 ] || { echo "usage: pictureviewer FILE…" >&2; exit 64; }
+for f in "$@"; do
+    [ -f "$f" ] || { echo "pictureviewer: no such file: $f" >&2; exit 66; }
+    path=$(cd "$(dirname "$f")" && pwd -P)/$(basename "$f")
+    hex=$(printf '%s' "$path" | od -An -v -tx1 | tr -d ' \n')
+    herdr-app do "sosumi.pictureviewer-open-$hex" >/dev/null
+done

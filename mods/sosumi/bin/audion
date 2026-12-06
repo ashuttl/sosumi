@@ -1,0 +1,21 @@
+#!/bin/sh
+# Plays music in Audion, in the Herdr window that is showing the Sosumi layout:
+#
+#     audion ~/Music/Some\ Album        every sound file in the folder, by name
+#     audion song.mp3
+#
+# What was playing is put away for it, as Audion's Open did. To have it to hand, an alias in
+# your shell's profile:
+#
+#     alias audion="$HOME/.config/herdr-app/mods/sosumi/bin/audion"
+#
+# Only music on this computer. Audion plays through cliamp, which has to be installed.
+#
+# How: a command to a mod carries only its name, so the path goes in the name, as the hex of its
+# bytes ("sosumi.audion-open-<hex>": menubar.js, audion.js).
+set -eu
+[ $# -eq 1 ] || { echo "usage: audion FILE-OR-FOLDER" >&2; exit 64; }
+[ -e "$1" ] || { echo "audion: nothing at $1" >&2; exit 66; }
+if [ -d "$1" ]; then path=$(cd "$1" && pwd -P); else path=$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1"); fi
+hex=$(printf '%s' "$path" | od -An -v -tx1 | tr -d ' \n')
+exec herdr-app do "sosumi.audion-open-$hex" >/dev/null

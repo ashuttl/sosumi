@@ -1,0 +1,18 @@
+#!/bin/sh
+# Opens a PDF in Acrobat Reader, in the Herdr window that is showing the Sosumi layout:
+#
+#     acrobat ReadMe.pdf
+#
+# Each document has a window of its own; one that is open already comes to the front. The pages are
+# drawn by poppler (pdftoppm, pdfinfo), which must be installed. Only documents on this computer.
+#
+# How: a command to a mod carries only its name, so the file's path goes in the name, as the hex of its
+# bytes ("sosumi.acrobat-open-<hex>": menubar.js).
+set -eu
+[ $# -ge 1 ] || { echo "usage: acrobat FILE…" >&2; exit 64; }
+for f in "$@"; do
+    [ -f "$f" ] || { echo "acrobat: no such file: $f" >&2; exit 66; }
+    path=$(cd "$(dirname "$f")" && pwd -P)/$(basename "$f")
+    hex=$(printf '%s' "$path" | od -An -v -tx1 | tr -d ' \n')
+    herdr-app do "sosumi.acrobat-open-$hex" >/dev/null
+done

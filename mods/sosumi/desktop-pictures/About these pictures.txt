@@ -1,0 +1,21 @@
+The desktop pictures of Mac OS 9, as it shipped them in its Desktop Pictures
+folder. These copies are Stephen Hackett's 5K remasters, from 512 Pixels:
+
+    https://512pixels.net/projects/mac-os-9-5k-wallpapers/
+
+brought down to 3840 px across (themes/sosumi/tools/desktop_pictures.py
+fetches and sizes them). The pictures themselves are Apple's.
+
+The Appearance control panel lists every .jpg and .png in this folder, by
+its file name. thumbs/ holds a small copy of each, cut to the shape of the
+control panel's little screen.
+
+Pictures of your own do not go here. Place Picture... in the control panel
+copies one into desktop-pictures in Herdr's folder (~/.config/herdr-app),
+beside mods/, with its small copy, and the control panel lists that folder
+too. A new copy of this mod leaves them alone there.
+
+Five are not remasters but Mac OS 9.0.4's own files, 1024 px across, as they
+are on its disk (System Folder:Appearance:Desktop Pictures): Capsule
+and Convergence 1, 4, 10 and 11. Two of Mac OS 9's themes use them
+(Convergence, Roswell).
