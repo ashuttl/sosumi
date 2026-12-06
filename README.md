@@ -13,6 +13,10 @@ Welcome Notes.
 The fonts, icons, desktop patterns, themes and sounds come from Mac OS 9's own files. Everything
 else was measured, pixel by pixel, from Mac OS 9 running in an emulator.
 
+Here it is in use:
+
+![A tour: a command in the terminal, a folder opened in the Finder, a file opened in BBEdit, and two themes chosen in the Appearance control panel](screenshots/tour.gif)
+
 ## What's in it
 
 **The Finder and the Trash.** Each space has a folder on the desktop. Double-click it to open a
