@@ -3,8 +3,8 @@
 // is in front the menu bar is BBEdit's (File, Edit, Text, Search, Tools: menubar.js) and the application
 // menu says BBEdit. It is SimpleText's way with a file (simpletext.js) and BBEdit's way with text.
 //
-// Of BBEdit, what is here: the window with its status bar; a file's text in Monaco 9, not wrapped, coloured
-// by its language, with line numbers if asked; the kind of line ends a file has, shown and changed; and
+// Of BBEdit, what is here: the window with its status bar; a file's text in Monaco 9, coloured by its
+// language, wrapped at the window's edge or not, with line numbers if asked; the kind of line ends a file has, shown and changed; and
 // the commands that wrangle text (bbtext.js), from the Text, Tools and Search menus, with their dialogs
 // (bbdialog.js). Left out for good: the Markup menu and the HTML Tools palette, FTP, the Glossary,
 // scripts, Find Differences, searching many files, and Preferences.
@@ -41,9 +41,9 @@
 // The text is in Herdr's own code editor, which is what colours it and numbers its lines; its typing,
 // selecting, clipboard keys and undo are the Mac's of today. The scroll bars are ours, as in SimpleText:
 // the editor is made as tall as all its lines and as wide as its longest, so that it never scrolls by
-// itself, and is shown through the text's room, moved by as much as the bars say. Lines are not wrapped,
-// so where the caret is can be counted (11 px a line, 6 px a character in Monaco 9), and the bars are
-// moved to keep it in view.
+// itself, and is shown through the text's room, moved by as much as the bars say. The editor does not say
+// how big its text is or where its caret is, so both are counted here (11 px a line, 6 px a character in
+// Monaco 9), wrapped lines too (rowsOf), and the bars are moved to keep the caret in view.
 //
 // Started from the Apple menu with no file, or by New in the File menu, it has an untitled window, as
 // BBEdit did: text can be typed or pasted into it and wrangled, and copied out again. Save As… (the File
@@ -62,14 +62,13 @@
 // "sosumi.bbedit.tick" tells every copy of the window that it has changed.
 
 import { div } from "gpui-kit";
-import { h_flex, v_flex, EditorState, Editor, TextareaState, Textarea } from "gpui-base";
+import { h_flex, v_flex, EditorState, Editor } from "gpui-base";
 import { props, run, exec, readTextFile, writeTextFile, checking, nextCommand, openOverlay, settings, window as appWindow } from "herdr";
 import { alertSound, C, framedGrow, growCorner, alert, zoom, shared, setShared, icon, popMenu, menuUp, geneva9, keyOf } from "./kit.js";
 import { ScrollBar, SCROLL_BAR, followBars } from "./controls.js";
 import { floatHandle, floatGrowHandle, noteFloat } from "./drag.js";
 import { ALERT_WIDTH } from "./alert.js";
 import * as T from "./bbtext.js";
-import { linesOf } from "./sticky.js";
 import { answers, SEARCH, NOW, SAVERS } from "./bbstate.js";
 import { openBBDialog } from "./bbdialog.js";
 import { openSaveBox } from "./savebox.js";
@@ -126,16 +125,56 @@ const PLAIN = Object.fromEntries(Object.keys(SYNTAX).map((k) => [k, "#000000"]))
 
 // The document (as SimpleText's). breaks: the line ends the file is kept with, "mac" (CR), "unix" (LF)
 // or "dos" (CRLF). saved: when the file was last written, ms, if known.
-const D = { path: null, on: "", name: "untitled", raw: null, text: "", clean: null, breaks: "unix", was: "unix", editable: true, can: true, locked: false, dirty: false, pending: null, held: null, tick: 0, gen: 0, stamp: 0, language: "", saved: null, wide: 0, lines: 1, tall: 0 };
-// Soft Wrap Text: lines are wrapped at the window's edge. Herdr's editor cannot say how tall its text is
-// once it is wrapped, so wrapped text is in Herdr's plain text field, as SimpleText's is, which can: black,
-// with no colours and no line numbers, as BBEdit 5 showed prose. Unless it has been chosen either way,
-// Markdown and plain text are wrapped and code is not.
-const WRAP = { left: 6, top: 3, reserve: 12 }; // where the wrapped text starts, and what the field keeps clear at its right
+const D = { path: null, on: "", name: "untitled", raw: null, text: "", clean: null, breaks: "unix", was: "unix", editable: true, can: true, locked: false, dirty: false, pending: null, held: null, tick: 0, gen: 0, stamp: 0, language: "", saved: null, wide: 0, lines: 1 };
+// Soft Wrap Text: lines are wrapped at the window's edge, and are coloured and numbered as any others.
+// Unless it has been chosen either way, Markdown and plain text are wrapped and code is not.
 const PROSE = ["markdown", ""];
 const wrapped = () => shared(key("wrap")) ?? PROSE.includes(D.language);
-const wrapRoom = () => room.w - 2 * WRAP.left;
-const wrapLines = (text) => text.split("\n").reduce((n, l) => n + linesOf(l, wrapRoom(), () => CHAR), 0);
+// Herdr's editor cannot say how tall its text is once it is wrapped, so the rows are counted here, as the
+// editor breaks them (measured 6 Dec 2026, in Herdr 0.1.20, against some 800 rows of this repo's own
+// Markdown and every pair of the kinds below: all but one pair, an em dash before a hyphen, agreed). A row
+// holds as many characters as fit between where the text starts (gutter) and 10 px short of the edge. A row may end
+// after a space, or between two characters where Unicode's line breaking (UAX #14) lets it: after a
+// hyphen, a slash, ! or ?, a dash or a closing brace before a letter, between ] and (, and so on, but never
+// just before closing punctuation or just after an opening bracket. A word too long for a row is cut where
+// the row is full. Rows after a line's first are indented as far as the line itself is.
+const KIND = {};
+for (const [kind, of] of Object.entries({ OP: "([{", CL: "}", CP: ")]", QU: "\"'‘’“”«»", EX: "!?", IS: ",.:;", SY: "/", HY: "-", BA: "|\t–", B2: "—", IN: "…", PR: "$+\\£€", PO: "%°", GL: "\u00a0" })) for (const ch of of) KIND[ch] = kind;
+const kindOf = (ch) => KIND[ch] ?? (ch >= "0" && ch <= "9" ? "NU" : "AL");
+// The kinds that are kept on the row of the kind before them, with no space between.
+const KEPT = { AL: "AL NU PR PO OP", NU: "AL NU PO PR OP", PR: "AL OP NU", PO: "AL OP NU", CL: "PO PR", CP: "PO PR AL NU", HY: "NU", IS: "NU AL", SY: "NU" };
+function kept(a, b, spaced) {
+  if ("CL CP EX IS SY".includes(b) || a === "OP") return true;
+  if (spaced) return false;
+  if (a === "GL" || b === "GL" || a === "QU" || b === "QU" || "BA HY IN".includes(b) || (a === "B2" && b === "B2")) return true;
+  return (KEPT[a] ?? "").includes(b);
+}
+/** How many rows a line takes, wrapped to rows of `cap` characters. */
+export function rowsOf(line, cap) {
+  if (line.length <= cap) return 1;
+  const indent = Math.min(/^ */.exec(line)[0].length, Math.max(0, cap - 8));
+  let rows = 1;
+  let start = 0; // where the row now being filled starts, and how far in it is set
+  let dent = 0;
+  let can = -1; // the last place in it where a row may start
+  let last = "";
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch !== " ") {
+      const kind = kindOf(ch);
+      if (last && i > start && !kept(last, kind, line[i - 1] === " ")) can = i;
+      last = kind;
+    }
+    if (dent + i - start + 1 > cap && i > start) {
+      start = can > start ? can : i;
+      can = -1;
+      dent = indent;
+      rows++;
+    }
+  }
+  return rows;
+}
+const wrapRows = (text, cap) => text.split("\n").reduce((n, l) => n + rowsOf(l, cap), 0);
 const bar = new ScrollBar("bbedit-bar", { proportional: true, step: LINE });
 const across = new ScrollBar("bbedit-across", { across: true, proportional: true, step: CHAR * 4 });
 bar.onScroll = () => told();
@@ -221,7 +260,6 @@ export function bbPending(cx) {
     D.language = LANGUAGES[suffixOf(p.name)] ?? "";
     D.saved = saved;
     measure(D.text);
-    D.tall = 0;
     D.gen += 1;
     D.stamp += 1;
     bar.scrollTo(0);
@@ -311,7 +349,7 @@ DOCS.bbedit = () => ({ name: D.name, text: D.text }); // for Print… (pagesetup
 
 // An untitled document put away without being saved: the next is empty, as a new one.
 function empty() {
-  Object.assign(D, { path: null, on: "", name: "untitled", raw: null, text: "", clean: null, breaks: "unix", was: "unix", editable: true, dirty: false, language: "", saved: null, tall: 0 });
+  Object.assign(D, { path: null, on: "", name: "untitled", raw: null, text: "", clean: null, breaks: "unix", was: "unix", editable: true, dirty: false, language: "", saved: null });
   measure("");
   D.gen += 1;
   D.stamp += 1;
@@ -461,12 +499,7 @@ export default class BBEdit {
     const old = this.field;
     const wrap = wrapped();
     this.wrap = wrap;
-    if (wrap) {
-      this.field = TextareaState.new({ value: D.text });
-      this.field.set_soft_wrap(true);
-      this.field.set_auto_grow(1, 1000000); // as tall as its text: it is scrolled from here
-    } else
-      this.field = EditorState.new({
+    this.field = EditorState.new({
       language: D.language || undefined,
       value: D.text,
       font_family: FONT,
@@ -474,11 +507,11 @@ export default class BBEdit {
       line_numbers: numbers,
       folding: false,
       readonly: !D.editable,
-      soft_wrap: false,
+      soft_wrap: wrap,
       tab_size: TAB,
       hard_tabs: true,
-        syntax: colors ? SYNTAX : PLAIN,
-      });
+      syntax: colors ? SYNTAX : PLAIN,
+    });
     this.look = `${wrap}/${numbers}/${colors}/${D.language}/${D.editable}`;
     this.gen = D.gen;
     this.took();
@@ -486,8 +519,7 @@ export default class BBEdit {
       const v = this.field.value();
       if (v === this.given) return;
       this.given = v;
-      // (The plain field cannot be told that a document is only to be read: what is typed is taken out again.)
-      if (!D.editable) return void (this.wrap && this.field.set_value(D.text));
+      if (!D.editable) return;
       D.text = v;
       // (An untitled document has changes unsaved once something is typed in it: Save As gives it a file.)
       D.dirty = v !== D.clean || (D.path !== null && D.breaks !== D.was);
@@ -663,15 +695,13 @@ export default class BBEdit {
     if (!was || (was.start === sel.start && was.end === sel.end && was.stamp === D.stamp)) return false;
     const at = sel.end !== was.end ? sel.end : sel.start;
     if (this.wrap) {
-      // Wrapped: which line of the wrapped text the caret is on is worked out as SimpleText does, and how
-      // tall a line is taken from the field's own height.
-      const line = wrapLines(D.text.slice(0, at)) - 1;
-      if (!this.all || this.all.stamp !== D.stamp || this.all.w !== room.w) this.all = { stamp: D.stamp, w: room.w, lines: wrapLines(D.text) };
-      const each = D.tall > 0 ? D.tall / this.all.lines : LINE;
-      const y = line * each;
+      // Wrapped: the rows above the caret's line, and the rows of that line as far as the caret.
+      const from = D.text.lastIndexOf("\n", at - 1) + 1;
+      const cap = this.cap();
+      const y = ((from ? wrapRows(D.text.slice(0, from - 1), cap) : 0) + rowsOf(D.text.slice(from, at), cap) - 1) * LINE;
       const before = bar.top;
       if (y < bar.top) bar.scrollTo(y);
-      else if (y + each + PAD.foot + WRAP.top > bar.top + room.h) bar.scrollTo(y + each + PAD.foot + WRAP.top - room.h);
+      else if (y + LINE + PAD.foot > bar.top + room.h) bar.scrollTo(y + LINE + PAD.foot - room.h);
       if (bar.top === before) return false;
       told();
       return true;
@@ -689,9 +719,20 @@ export default class BBEdit {
     return true;
   }
 
-  // How wide the line numbers' column is, when it shows: the editor's own, by its look (not told to us).
+  // Where the text starts in the editor: past its line numbers, when they show. The editor's own, by its
+  // look (not told to us; measured 6 Dec 2026: the numbers' column has room for three digits at least).
   gutter() {
-    return shared(key("numbers")) === true ? 12 + String(D.lines).length * CHAR + 16 : 8;
+    return shared(key("numbers")) === true ? 12 + Math.max(3, String(D.lines).length) * CHAR : 6;
+  }
+
+  // Wrapped: how many characters a row holds, and how many rows there are in all.
+  cap() {
+    return Math.max(1, Math.floor((room.w - 10 - this.gutter()) / CHAR));
+  }
+  rows() {
+    const cap = this.cap();
+    if (!this.all || this.all.stamp !== D.stamp || this.all.cap !== cap) this.all = { stamp: D.stamp, cap, rows: wrapRows(D.text, cap) };
+    return this.all.rows;
   }
 
   zoomBox() {
@@ -753,7 +794,7 @@ export default class BBEdit {
 
     // All of the text, as px: the bars count px.
     const wrap = this.wrap === true;
-    const all = wrap ? { w: room.w, h: Math.max(room.h, Math.ceil(WRAP.top + D.tall + PAD.foot)) } : { w: Math.max(room.w, this.gutter() + D.wide * CHAR + PAD.right), h: Math.max(room.h, D.lines * LINE + PAD.foot) };
+    const all = wrap ? { w: room.w, h: Math.max(room.h, this.rows() * LINE + PAD.foot) } : { w: Math.max(room.w, this.gutter() + D.wide * CHAR + PAD.right), h: Math.max(room.h, D.lines * LINE + PAD.foot) };
     bar.set(all.h, room.h, room.h - SPLIT - (barred ? 0 : KEY));
     across.set(all.w, room.w, room.w);
 
@@ -798,7 +839,7 @@ export default class BBEdit {
           dim("Show Philip Bar"),
           dim("Show Tab Stops"),
           { sep: true },
-          { label: "Show Line Numbers", checked: numbers && !wrap, disabled: wrap, shortcut: null, act: run1("numbers") },
+          { label: "Show Line Numbers", checked: numbers, shortcut: null, act: run1("numbers") },
           dim("Show Cursor Position"),
           dim("Show Current Function"),
           { sep: true },
@@ -809,7 +850,7 @@ export default class BBEdit {
           dim("Balance While Typing"),
           dim("Smart Quotes"),
           { sep: true },
-          { label: "Syntax Coloring", checked: colors && Boolean(D.language) && !wrap, disabled: !D.language || wrap, shortcut: null, act: run1("colors") },
+          { label: "Syntax Coloring", checked: colors && Boolean(D.language), disabled: !D.language, shortcut: null, act: run1("colors") },
         ]),
       )
       .child(this.button("bb-marks", 103, () => [dim("Set Marker…"), dim("Clear Markers…"), dim("Mark Functions"), dim("Find & Mark All…")]))
@@ -876,26 +917,13 @@ export default class BBEdit {
       .child(
         !this.field
           ? div()
-          : wrap
-            ? div()
-                .absolute()
-                .left(WRAP.left)
-                .top(WRAP.top - bar.top)
-                .w(wrapRoom() + WRAP.reserve)
-                .on_size_change((sz) => {
-                  const tall = sz.height / zoom();
-                  if (Math.abs(tall - D.tall) < 0.5) return;
-                  D.tall = tall;
-                  told();
-                })
-                .child(Textarea.new(this.field).w_full().bg("#00000000").font_family(FONT).text_size(9).line_height(`${LINE}px`).text_color(C.black))
-            : div()
-                .absolute()
-                .left(-across.top)
-                .top(-bar.top)
-                .w(all.w)
-                .h(all.h)
-                .child(Editor.new(this.field).w(all.w).h(all.h).bg(C.white).text_color(C.black).line_height(`${LINE}px`)),
+          : div()
+              .absolute()
+              .left(-across.top)
+              .top(-bar.top)
+              .w(all.w)
+              .h(all.h)
+              .child(Editor.new(this.field).w(all.w).h(all.h).bg(C.white).text_color(C.black).line_height(`${LINE}px`)),
       );
     // Down the right: the split bar's black box, then the scroll bar.
     // With the status bar away, the key's box is at the head of it all.

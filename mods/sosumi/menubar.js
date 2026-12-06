@@ -509,8 +509,8 @@ export default class MenuBar {
       const path = decodeURIComponent(c.slice(fresh ? 15 : 16).replace(/../g, "%$&"));
       return void openDocument(path, "", path.replace(/\/+$/, "").split("/").pop() || path, fresh);
     }
-    // The mod's Read Me (Help menu, and the line in About This Computer), in SimpleText.
-    if (c === "read-me") return void openDocument(`${appHome()}/mods/sosumi/Read Me`, "", "Read Me");
+    // The mod's Read Me (Help menu, and the line in About This Computer): Markdown, so in BBEdit, coloured.
+    if (c === "read-me") return void openInBBEdit(`${appHome()}/mods/sosumi/Read Me.md`, "", "Read Me.md");
     if (c.startsWith("ap-popup-")) return; // for the Appearance control panel (appearance.js)
     if (c === "stickies") {
       launch();
@@ -1335,7 +1335,7 @@ export default class MenuBar {
 
   helpItems() {
     return [
-      // Whose work this is, and that it comes with no promises: the mod's own Read Me, in SimpleText.
+      // Whose work this is, and that it comes with no promises: the mod's own Read Me, in BBEdit.
       { label: "Sosumi Read Me", act: { run: ["sosumi.read-me"] } },
       { sep: true },
       { label: "Keys", act: { run: ["app.help"] } },

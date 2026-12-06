@@ -1,0 +1,239 @@
+{
+ "name": "Brushed Metal",
+ "w": 398,
+ "h": 88,
+ "scale": 4,
+ "margin": 1,
+ "info": [
+  "Sosumi's own, in Sherlock 2's metal",
+  "https://github.com/ashuttl/sosumi",
+  ""
+ ],
+ "shape": [
+  [
+   5,
+   0,
+   388,
+   2
+  ],
+  [
+   3,
+   2,
+   392,
+   85
+  ],
+  [
+   5,
+   87,
+   388,
+   1
+  ]
+ ],
+ "buttons": {
+  "play": {
+   "x": 41,
+   "y": 29,
+   "w": 41,
+   "h": 41,
+   "states": [
+    "active",
+    "disabled"
+   ]
+  },
+  "pause": {
+   "x": 41,
+   "y": 29,
+   "w": 41,
+   "h": 41,
+   "states": [
+    "active"
+   ]
+  },
+  "stop": {
+   "x": 302,
+   "y": 35,
+   "w": 29,
+   "h": 29,
+   "states": [
+    "active",
+    "disabled"
+   ]
+  },
+  "rw": {
+   "x": 9,
+   "y": 33,
+   "w": 33,
+   "h": 33,
+   "states": [
+    "active",
+    "disabled"
+   ]
+  },
+  "ff": {
+   "x": 81,
+   "y": 33,
+   "w": 33,
+   "h": 33,
+   "states": [
+    "active",
+    "disabled"
+   ]
+  },
+  "close": {
+   "x": 8,
+   "y": 6,
+   "w": 10,
+   "h": 10,
+   "states": [
+    "active"
+   ]
+  },
+  "menu": {
+   "x": 330,
+   "y": 35,
+   "w": 29,
+   "h": 29,
+   "states": [
+    "active",
+    "disabled"
+   ]
+  },
+  "eject": {
+   "x": 358,
+   "y": 35,
+   "w": 29,
+   "h": 29,
+   "states": [
+    "active",
+    "disabled"
+   ]
+  }
+ },
+ "indicators": {
+  "play-indicator": {
+   "x": 124,
+   "y": 24,
+   "w": 168,
+   "h": 48
+  },
+  "pause-indicator": {
+   "x": 124,
+   "y": 24,
+   "w": 168,
+   "h": 48
+  }
+ },
+ "digits": {
+  "t1": {
+   "x": 257,
+   "y": 58,
+   "w": 5,
+   "h": 7,
+   "blank": false
+  },
+  "t2": {
+   "x": 263,
+   "y": 58,
+   "w": 5,
+   "h": 7,
+   "blank": false
+  },
+  "t3": {
+   "x": 274,
+   "y": 58,
+   "w": 5,
+   "h": 7,
+   "blank": false
+  },
+  "t4": {
+   "x": 280,
+   "y": 58,
+   "w": 5,
+   "h": 7,
+   "blank": false
+  },
+  "k1": {
+   "x": 134,
+   "y": 58,
+   "w": 5,
+   "h": 7,
+   "blank": true
+  },
+  "k2": {
+   "x": 140,
+   "y": 58,
+   "w": 5,
+   "h": 7,
+   "blank": true
+  }
+ },
+ "anims": {
+  "connecting": {
+   "x": 129,
+   "y": 29,
+   "w": 9,
+   "h": 9,
+   "frames": 4,
+   "delay": 20
+  },
+  "streaming": {
+   "x": 129,
+   "y": 29,
+   "w": 9,
+   "h": 9,
+   "frames": 4,
+   "delay": 20
+  },
+  "netLag": {
+   "x": 129,
+   "y": 29,
+   "w": 9,
+   "h": 9,
+   "frames": 4,
+   "delay": 20
+  }
+ },
+ "text": {
+  "artist": {
+   "x": 140,
+   "y": 28,
+   "w": 136,
+   "h": 13,
+   "font": "Geneva",
+   "size": 10,
+   "color": "#222818",
+   "styles": [],
+   "mode": 1,
+   "center": true
+  },
+  "album": {
+   "x": 132,
+   "y": 40,
+   "w": 152,
+   "h": 12,
+   "font": "Geneva",
+   "size": 9,
+   "color": "#222818",
+   "styles": [],
+   "mode": 1
+  }
+ },
+ "progress": {
+  "x": 166,
+  "y": 59,
+  "w": 84,
+  "h": 5,
+  "knob": [
+   5,
+   5
+  ]
+ },
+ "about": [
+  150,
+  150
+ ],
+ "icon": [
+  32,
+  32
+ ]
+}

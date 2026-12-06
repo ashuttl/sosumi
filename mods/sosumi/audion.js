@@ -433,12 +433,17 @@ export default class Audion {
         return cx.notify();
       }
       const going = now.ok && now.state !== "stopped";
-      if (going && secondNow() !== this.sec) return cx.notify();
-      if (going && now.stream) return cx.notify();
+      // The scrolling line is sent on its way before anything else here can end the tick. This used to
+      // come after the stream's line below, which ends every tick while a stream plays: the line was
+      // then never sent, and was instead put where it should be twenty times a second, each time with
+      // the whole of the time left to get there. It lagged far behind and gathered speed as that time
+      // ran out: 5 px a second at the start of a crossing, over 100 at its end (measured, 6 Dec 2026).
       if (going && this.cycle && !this.go) {
         this.go = true;
         return cx.notify();
       }
+      if (going && secondNow() !== this.sec) return cx.notify();
+      if (going && now.stream) return cx.notify();
       if (going && marquee.key && Date.now() - marquee.began >= marquee.ms) return cx.notify();
       const let_go = shared(`${K}.dragging`);
       if (typeof let_go === "number" && Date.now() - let_go < 1200) cx.notify();
@@ -543,8 +548,14 @@ export default class Audion {
             this.n += 1;
           }
           x = this.go ? -wide : t.w - (gone / 1000) * SCROLL;
-          ms = Math.max(100, whole - gone);
+          // How long the rest of the crossing takes is worked out once, as the line is sent off, and given
+          // unchanged each time this is drawn again while it crosses.
+          if (!this.go) this.ms = 0;
+          else if (!this.ms) this.ms = Math.max(100, whole - gone);
+          ms = this.ms || Math.max(100, whole - gone);
         }
+        // A face of our own may ask for a line in the middle of its rectangle (Brushed Metal's title).
+        else if (t.center && wide < t.w) x = (t.w - wide) / 2;
         el = el.child(
           div()
             .absolute()
@@ -569,6 +580,15 @@ export default class Audion {
             ),
         );
       }
+    }
+
+    // A face of our own may have a knob that crosses a rectangle as the track plays (Brushed Metal's
+    // bar: the format has no word for one). A stream has no length, and no knob.
+    if (going && face.progress && s.duration > 0) {
+      const g = face.progress;
+      const [kw, kh] = g.knob;
+      const far = Math.min(1, secondNow() / s.duration);
+      el = el.child(pic("progress-knob.png", { x: g.x + Math.round(far * (g.w - kw)), y: g.y + Math.round((g.h - kh) / 2), w: kw, h: kh }));
     }
 
     // A press on the face that no button takes moves the window (an outline follows: drag.js).
