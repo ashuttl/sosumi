@@ -4,14 +4,16 @@ Sosumi makes the [Herdr](https://herdr.dev) terminal app look and work like Mac 
 terminals live in a Platinum window with a menu bar above it. Around the window is a desktop with
 your folders, a Trash, and a Control Strip.
 
+The fonts, icons, desktop patterns, themes and sounds come from Mac OS 9's own files. Everything
+else was measured, pixel by pixel, from Mac OS 9 running in an emulator. It behaves like Mac OS 9
+too: a menu item flashes three times when you choose it, a window rolls up when you double-click
+its title bar, and a folder springs open when you hold a file over it.
+
 ![Sosumi the first time it comes up: Herdr's window with Stickies notes over it, saying what everything is](preview.png)
 
 The first time you switch to it, Stickies notes explain what everything is. They go behind the
 terminal when you click it. If you delete them and want them again, choose Help > Sosumi’s
 Welcome Notes.
-
-The fonts, icons, desktop patterns, themes and sounds come from Mac OS 9's own files. Everything
-else was measured, pixel by pixel, from Mac OS 9 running in an emulator.
 
 Here it is in use:
 
@@ -19,10 +21,15 @@ Here it is in use:
 
 ## What's in it
 
-**The Finder and the Trash.** Each space has a folder on the desktop. Double-click it to open a
-Finder window, where you can browse, sort, rename and move files. Drag a file onto a terminal to
-paste its path. If you close a tab while something is running in it, the tab goes to the Trash
-and keeps running. To get it back, open the Trash, select it and choose File > Put Away.
+**Your terminals and agents.** The window is the space you are in, with its tabs along the top
+and Herdr's splits inside. Two palettes beside it list your spaces and your agents. A diamond on
+an agent's tab shows how it is doing: orange while it is working, blue when it is done, and
+blinking red when it needs you.
+
+**The Trash and the Finder.** If you close a tab while something is running in it, the tab goes
+to the Trash and keeps running. To get it back, open the Trash, select it and choose File > Put
+Away. Each space has a folder on the desktop. Double-click it to open a Finder window, where you
+can browse, sort, rename and move files. Drag a file onto a terminal to paste its path.
 
 ![A Finder window on a project, and the Trash holding a closed tab](screenshots/finder.png)
 
