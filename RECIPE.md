@@ -47,9 +47,9 @@ Top to bottom, then what floats. Sizes are in the units Herdr's zoom multiplies.
   arrow and a tab. Modules: Battery Monitor (laptops), Agents, Spaces, Audion's remote (CDStrip),
   Monitor BitDepth, Monitor Resolution, Sound Volume, Energy Settings, AppleTalk Switch.
 - **Other windows**, opened from menus and icons, each a Mac OS 9 window of its kind: Finder list
-  windows, Control Panels, Appearance, Date & Time, About This Computer, Changes, the Trash,
-  Stickies' notes, Calculator, Puzzle, SimpleText, BBEdit, Audion, and a window for every picture
-  open in PictureViewer and every PDF open in Acrobat Reader.
+  windows, Get Info, Control Panels, Appearance, Date & Time, About This Computer, Changes, the
+  Trash, Stickies' notes, Calculator, Puzzle, SimpleText, BBEdit, Audion, and a window for every
+  picture open in PictureViewer and every PDF open in Acrobat Reader.
 
 ## How it behaves
 
@@ -98,12 +98,15 @@ Top to bottom, then what floats. Sizes are in the units Herdr's zoom multiplies.
   and a welcome). Once only, and not for someone who has notes already. A click on a terminal
   puts them behind, as it does any notes. Help > Sosumi’s Welcome Notes puts back whichever
   have been thrown away.
-- **Control panels**: Appearance (desktop pattern or picture; Highlight Color; Variation; which
-  Herdr layout), Date & Time (how the menu bar clock is written), and Herdr Settings, Sound and
-  Software Update, which open Herdr's own settings.
+- **Control panels**: Appearance, with Mac OS 9's six tabs (Themes: its 25, each setting the
+  colours, the desktop picture and the system font together; Appearance: Highlight Color,
+  Variation and which Herdr layout; Fonts: the large system font and the views font; Desktop: a
+  pattern or a picture; Sound: the Platinum sound effects; Options: Smart Scrolling, and
+  double-click a title bar to collapse), Date & Time (how the menu bar clock is written), and
+  Herdr Settings, Sound and Software Update, which open Herdr's own settings.
 - **Control Strip**: each module brings up a small menu over itself. Drag the tab to shorten the
   strip to whole modules, then the arrows scroll; click the tab to shut it.
-- **View menu**: terminal font (Monaco 9 to 14, ProFont 9 to 12, Courier 10 and 12, or
+- **View menu**: terminal font (Monaco 9 to 14, ProFont 9, 10 and 12, Courier 10 and 12, or
   Smooth Type for the font in Herdr's settings), Dark Terminal or White Terminal, the three exact sizes.
 - **Keys**: every `sosumi.*` command can be bound in `keys.json`, among them `sosumi.menu-file`
   (and `-apple`, `-edit`, `-view`, `-window`, `-help`, `-application`), `sosumi.arrange`,
@@ -144,11 +147,13 @@ Top to bottom, then what floats. Sizes are in the units Herdr's zoom multiplies.
 - **Mod** `mods/sosumi` (`mod.json`: `{ "place": "none" }`), one entry (`main.js`) that picks a
   class by `props.role`. Besides the layout's roles: `spaces`, `agents` (palettes), `menu`,
   `alert`, `rename`, `drag` (the outline that follows a move), `window` (a pane's header),
-  `zoom-rects`, and the windows `files`, `control-panels`, `appearance`, `date-time`, `about`,
-  `changes`, `trash`, `sticky`, `note-info`, `text-style`, `calculator`, `puzzle`, `simpletext`,
-  `bbedit`, `bb-dialog`, `audion`, `audion-guide`, `audion-prefs`. Herdr opens the terminal menu
-  and toasts itself, with no role. All of these are overlays (`openOverlay`, `frame: "none"`).
-  No shipped mods are used.
+  `zoom-rects`, and the windows `files`, `get-info`, `control-panels`, `appearance`, `date-time`,
+  `about`, `changes`, `trash`, `sticky`, `note-info`, `text-style`, `calculator`, `puzzle`,
+  `simpletext`, `text-find`, `page-setup`, `bbedit`, `bb-dialog`, `bb-about`, `pictureviewer`,
+  `pv-about`, `acrobat`, `ar-about`, `ar-goto`, `ar-find`, `audion`, `audion-guide`,
+  `audion-prefs`. Herdr opens the terminal menu and toasts itself, with no role. All of these
+  are overlays (`openOverlay`, `frame: "none"`). Two of Herdr's own mods are opened from menus
+  (`mod.open`): `picker` (Chooser…) and `machine-add` (Add Machine…).
 - **A window manager of its own** (`wm.js`): Herdr draws the overlay opened last on top, so a
   window behind another is drawn as the pieces of it nothing covers, each piece an overlay
   clipped to its rectangle, and reopened when the order changes.
@@ -156,21 +161,32 @@ Top to bottom, then what floats. Sizes are in the units Herdr's zoom multiplies.
   `machines`, `layout`, `layouts`, `settings`, `keys`, `updates`, `knownAgents`, `setAgentOrder`,
   `shared`, `setShared`, `nextCommand`, `openOverlay`, `closeOverlay`, `checking`, `exec`, `hc`,
   `home`, `appHome`, `readTextFile`, `writeTextFile`, `pickFiles`.
-- **Commands run**: `space.select`, `space.new`, `space.move`, `tab.select`, `tab.close`,
-  `tab.move`, `tab.rename`, `pane.focus`, `pane.split`, `pane.zoom`, `pane.close`, `agent.focus`,
-  `terminal.park`, `terminal.keep`, `terminal.peek`, `terminal.kill` (the Trash), `layout.resize`,
-  `layout.hide`, `layout.show`, `app.check_updates`.
+- **Commands run**: `space.select`, `space.new`, `space.move`, `space.rename`, `space.close`,
+  `space.next`, `space.prev`, `tab.select`, `tab.new`, `tab.close`, `tab.move`, `tab.rename`,
+  `tab.next`, `tab.prev`, `pane.focus`, `pane.split`, `pane.zoom`, `pane.close`, `agent.focus`,
+  `terminal.park`, `terminal.keep`, `terminal.peek`, `terminal.kill` (the Trash),
+  `terminal.copy`, `terminal.paste`, `terminal.select_all`, `terminal.search`, `terminal.pin`,
+  `terminal.right_click`, `layout.resize`, `layout.hide`, `layout.show`, `layout.switch`,
+  `mod.open`, `window.minimize`, and from the menus Herdr's own `app.*` commands (`settings`,
+  `help`, `palette`, `welcome`, `whats_new`, `feedback`, `check_updates`, `update`,
+  `update_core`, `zoom_in`, `zoom_out`, `zoom_reset`, `hide`, `hide_others`, `show_all`,
+  `quit`).
 - **Programs run** (`exec`): `git`; `sh`, `ls`, `stat`, `mkdir` for the Finder and the editors;
-  `cliamp` for Audion if installed. On macOS `osascript`, `open`, `sips`, `afplay`, `caffeinate`,
-  `pmset`, `ioreg`. On Linux `/sys/class/power_supply`, `/proc/meminfo`, `systemd-inhibit`,
-  `xdg-open`, ImageMagick, the desktop's bell, and once at start `hyprctl`, `swaymsg`, `niri` or
-  `xrdb` for the display's scale.
-- **Art**: `fonts/` holds 95 baked pixel fonts (Charcoal 12; Geneva 9 to 24 and a slanted 10;
-  Monaco 9 to 14; ProFont; New York, Palatino, Times, Helvetica, Courier, Symbol,
-  Chicago), every glyph a set of whole pixels at its one size. `icons/` holds about 420 SVGs
-  transcribed pixel for pixel from Mac OS 9 captures. `desktop-patterns/` and
-  `desktop-pictures/` are Mac OS 9's. `audion/faces/` holds two Audion faces. `bin/` has
-  `simpletext`, `bbedit` and `audion`, shell scripts that open a file from a terminal.
+  `lp` to print; `pdfinfo` and `pdftoppm` (poppler) for Acrobat Reader; ImageMagick for
+  pictures; `cliamp` for Audion if installed. On macOS `osascript`, `open`, `sips`, `afplay`,
+  `caffeinate`, `pmset`, `ioreg`, `xattr`. On Linux `/sys/class/power_supply`, `/proc/meminfo`,
+  `systemd-inhibit`, `xdg-open`, `canberra-gtk-play`, `pw-play` or `paplay` for sounds,
+  `setfattr` and `getfattr` for Finder labels, `zenity`, `kdialog`, `yad` or `hyprpicker` to
+  pick a colour, and once at start `hyprctl`, `swaymsg`, `niri` or `xrdb` for the display's
+  scale.
+- **Art**: `fonts/` holds 95 baked pixel fonts (Charcoal 12; Chicago 12; Geneva 9 to 24 and a
+  slanted 10; Monaco 9 to 14; ProFont; New York, Palatino, Times, Helvetica, Courier, Symbol,
+  Capitals, Gadget, Hoefler Text, Sand, Skia, Techno, Textile), every glyph a set of whole
+  pixels at its one size. `icons/` holds about 600 SVGs transcribed pixel for pixel from Mac OS
+  9 captures. `desktop-patterns/` and `desktop-pictures/` are Mac OS 9's, `themes/` holds a
+  picture of each of its 25 themes, and `sounds/platinum/` its Platinum sound effects.
+  `audion/faces/` holds two Audion faces. `bin/` has `simpletext`, `bbedit`, `pictureviewer`,
+  `acrobat` and `audion`, shell scripts that open a file from a terminal.
 
 ## Watch out
 
