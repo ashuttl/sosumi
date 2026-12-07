@@ -9,6 +9,12 @@ else was measured, pixel by pixel, from Mac OS 9 running in an emulator. It beha
 too: a menu item flashes three times when you choose it, a window rolls up when you double-click
 its title bar, and a folder springs open when you hold a file over it.
 
+> “Beautiful. No words. They should've sent a poet.”
+> — [BBEdit](https://bsky.app/profile/bbedit.bsky.social/post/3n425qlg4ys2c)
+
+> “Very weird!”
+> — [John Siracusa](https://mastodon.social/@siracusa/117739624615097986)
+
 ![Sosumi the first time it comes up: Herdr's window with Stickies notes over it, saying what everything is](preview.png)
 
 The first time you switch to it, Stickies notes explain what everything is. They go behind the
