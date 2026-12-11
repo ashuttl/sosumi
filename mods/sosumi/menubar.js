@@ -497,7 +497,7 @@ export default class MenuBar {
       // The Stream Guide (audionguide.js): its window, and what its rows and the Playlist menu ask of it.
       if (c === "audion-guide") return this.openWindow("audion-guide");
       if (c.startsWith("audion-guide-")) return void guideCommand(c.slice(7)); // (the rest are heard by the window)
-      if (c.startsWith("audion-open-")) this.openWindow("audion");
+      if (c.startsWith("audion-open-") || c.startsWith("audion-stream-") || c.startsWith("audion-addface-")) this.openWindow("audion");
       return audionCommand(c.slice(7));
     }
     // A file to open in SimpleText, from outside Herdr ("sosumi.simpletext-open-<hex>", or "-new-" for a file
@@ -1086,6 +1086,7 @@ export default class MenuBar {
   audionFileItems() {
     return [
       { label: "Open…", shortcut: { mods: ["cmd"], key: "O" }, act: { run: ["sosumi.audion-open"] } },
+      { label: "Open Stream…", shortcut: { mods: ["shift", "cmd"], key: "O" }, act: { run: ["sosumi.audion-stream"] } },
       { sep: true },
       // Close closes the front window: the Stream Guide or Preferences alone, or the face, and Audion with it.
       { label: "Close", shortcut: { mods: ["cmd"], key: "W" }, act: ["audion-guide", "audion-prefs"].includes(this.wm.seen.top) ? { shared: [`sosumi.${this.wm.seen.top}.hidden`, true] } : { run: ["sosumi.audion-close"] } },
@@ -1099,12 +1100,12 @@ export default class MenuBar {
     const going = s.ok && s.state !== "stopped";
     return [
       { label: s.ok && s.state === "playing" ? "Pause" : "Play", disabled: !s.ok || s.total < 1, shortcut: { mods: ["cmd"], key: "`" }, act: { run: ["sosumi.audion-play"] } },
-      { label: "Stop", disabled: !going, shortcut: { mods: ["cmd"], key: "T" }, act: { run: ["sosumi.audion-stop"] } },
+      { label: "Stop", disabled: !going || Boolean(s.remote), shortcut: { mods: ["cmd"], key: "T" }, act: { run: ["sosumi.audion-stop"] } },
       { sep: true },
       { label: "Next Track", disabled: !going || s.total < 2, shortcut: { mods: ["cmd"], key: "]" }, act: { run: ["sosumi.audion-next"] } },
       { label: "Previous Track", disabled: !going || s.total < 2, shortcut: { mods: ["cmd"], key: "[" }, act: { run: ["sosumi.audion-prev"] } },
       { sep: true },
-      { label: "Mute", checked: muted(), disabled: !going && !muted(), shortcut: { mods: ["cmd"], key: "-" }, act: { run: ["sosumi.audion-mute"] } },
+      { label: "Mute", checked: muted(), disabled: (!going && !muted()) || Boolean(s.remote), shortcut: { mods: ["cmd"], key: "-" }, act: { run: ["sosumi.audion-mute"] } },
     ];
   }
 
@@ -1113,12 +1114,12 @@ export default class MenuBar {
     return [
       // Both Audion's own items: here the first keeps what is playing among My Stations, and the second reads
       // the Stream Guide's open folders again (audionguide.js).
-      { label: "Add Currently Playing Item", disabled: !s.ok || !s.title, shortcut: null, act: { run: ["sosumi.audion-guide-add-playing"] } },
+      { label: "Add Currently Playing Item", disabled: !s.ok || !s.title || Boolean(s.remote), shortcut: null, act: { run: ["sosumi.audion-guide-add-playing"] } },
       { label: "Refresh", shortcut: { mods: ["shift", "cmd"], key: "G" }, act: { run: ["sosumi.audion-guide-refresh"] } },
       { sep: true },
-      { label: "Repeat Playlist", checked: s.repeat === "All", disabled: !s.ok, shortcut: { mods: ["opt", "cmd"], key: "R" }, act: { run: ["sosumi.audion-repeat-all"] } },
-      { label: "Repeat Item", checked: s.repeat === "One", disabled: !s.ok, shortcut: { mods: ["cmd"], key: "R" }, act: { run: ["sosumi.audion-repeat-one"] } },
-      { label: "Shuffle Play", checked: s.shuffle, disabled: !s.ok, shortcut: null, act: { run: ["sosumi.audion-shuffle"] } },
+      { label: "Repeat Playlist", checked: s.repeat === "All", disabled: !s.ok || Boolean(s.remote), shortcut: { mods: ["opt", "cmd"], key: "R" }, act: { run: ["sosumi.audion-repeat-all"] } },
+      { label: "Repeat Item", checked: s.repeat === "One", disabled: !s.ok || Boolean(s.remote), shortcut: { mods: ["cmd"], key: "R" }, act: { run: ["sosumi.audion-repeat-one"] } },
+      { label: "Shuffle Play", checked: s.shuffle, disabled: !s.ok || Boolean(s.remote), shortcut: null, act: { run: ["sosumi.audion-shuffle"] } },
     ];
   }
 

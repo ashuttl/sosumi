@@ -39,11 +39,24 @@ can browse, sort, rename and move files. Drag a file onto a terminal to paste it
 
 ![A Finder window on a project, and the Trash holding a closed tab](screenshots/finder.png)
 
-**Programs in the Apple menu.** Audion 3 plays music files and streams, and supports its
-original faces. The Calculator is the one from Mac OS 9, and the Puzzle is the one from System 7.
+**Programs in the Apple menu.** Audion 3 plays music files and streams, and wears its original
+faces (more on those below). The Calculator is the one from Mac OS 9, and the Puzzle is the one from System 7.
 About This Computer lists your spaces and how many terminals each one has. Stickies is there too.
 
 ![Audion, the Puzzle, the Calculator and About This Computer](screenshots/programs.png)
+
+**Audion's faces.** Audion's window is a *face*: a picture of any shape with buttons, a display
+and two lines of text. People made nearly nine hundred of them, and Panic has kept them all,
+[converted](https://blog.panic.com/facing-forward/) to folders of PNGs so that they outlive the
+Macs they were made for. Three come with Sosumi: Smoothface 2 and AudionEgg, as they came with
+Audion 3, and Brushed Metal, which is Sosumi's own. For the rest, open Audion's Preferences and
+press Get More Faces. Every face is listed by name, and each one is fetched from Panic's server
+when you choose it. This needs ImageMagick. Each face still says who made it, in Preferences. A
+face shows its text in the font its maker chose where Sosumi has that font, and in Geneva where
+it has not.
+
+You can make a face too. `mods/sosumi/audion/Making a Face.md` says how. Drop a face's folder
+on Audion or on its Preferences window to add it, or run `mods/sosumi/bin/audion-face FOLDER`.
 
 **Appearance.** The Appearance control panel has all 25 of Mac OS 9's themes. A theme changes the
 colors, the desktop picture and the system font together, and you can also change each one
@@ -113,7 +126,8 @@ The mod runs other programs:
 - `sh`, `ls`, `stat` and `mkdir`, to list folders and to open and save files.
 - `lp`, to print.
 - `pdfinfo` and `pdftoppm` (poppler), to draw PDF pages.
-- ImageMagick, to rotate pictures, read TIFFs and, on Linux, set a desktop picture.
+- ImageMagick, to rotate pictures, read TIFFs, make an Audion face ready and, on Linux, set a
+  desktop picture.
 - `cliamp`, if it is installed, to play music in Audion.
 
 On a Mac it also runs `osascript`, `open`, `sips`, `afplay`, `caffeinate`, `pmset`, `ioreg` and

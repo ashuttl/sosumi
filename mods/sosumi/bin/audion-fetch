@@ -1,0 +1,32 @@
+#!/bin/sh
+# Fetches one Audion face from Panic's archive of them, and unpacks it: Audion's Preferences runs this
+# when a face that is not yet on this computer is chosen (Get More Faces…: audionprefs.js, audion.js).
+#
+#     audion-fetch URL FIRST LAST NAME OUT     the face NAME into OUT/NAME, in Panic's form
+#
+# Panic keeps every face in one zip of a quarter of a gigabyte. Its server will send a part of a file,
+# so only the bytes that hold this face are asked for (FIRST to LAST, a few hundred K: the mod's
+# audion/panic-faces.json says where each face is), and its files are unpacked from them by perl, or by
+# python3 where there is no perl. Nothing is kept of the archive but the face asked for.
+#
+# Exit: 0 done; 3 the bytes are not that face (the archive has changed); 5 neither perl nor python3 can
+# unpack; 6 no curl; 7 Panic's server did not send it.
+set -eu
+[ $# -eq 5 ] || { sed -n '2,5p' "$0" >&2; exit 64; }
+here=$(cd "$(dirname "$0")" && pwd)
+url=$1 first=$2 last=$3 name=$4 out=$5
+command -v curl >/dev/null 2>&1 || exit 6
+mkdir -p "$out"
+piece="$out/.piece.$$"
+trap 'rm -f "$piece"' EXIT
+curl -fsSL --max-time 120 -A "sosumi-audion" -r "$first-$last" -o "$piece" "$url" || exit 7
+# A server that ignored the range would have sent the whole archive: that is not wanted.
+[ "$(wc -c < "$piece" | tr -d ' ')" -eq $((last - first + 1)) ] || exit 7
+rm -rf "${out:?}/$name"
+if command -v perl >/dev/null 2>&1 && perl -MCompress::Raw::Zlib -e1 2>/dev/null; then
+    perl "$here/audion-unpack.pl" "$piece" "$out" "$name" >/dev/null
+elif command -v python3 >/dev/null 2>&1 && python3 -c 'import zlib' 2>/dev/null; then
+    python3 "$here/audion-unpack.py" "$piece" "$out" "$name" >/dev/null
+else
+    exit 5
+fi

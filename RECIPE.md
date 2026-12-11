@@ -186,8 +186,12 @@ Top to bottom, then what floats. Sizes are in the units Herdr's zoom multiplies.
   9 captures. `desktop-patterns/` are Mac OS 9's, and `desktop-pictures/` are its desktop
   pictures, most of them in Stephen Hackett's remasters from 512 Pixels. `themes/` holds a
   picture of each of its 25 themes, and `sounds/platinum/` its Platinum sound effects.
-  `audion/faces/` holds two Audion faces. `bin/` has `simpletext`, `bbedit`, `pictureviewer`,
-  `acrobat` and `audion`, shell scripts that open a file from a terminal.
+  `audion/faces/` holds three Audion faces; `audionface.js` makes another ready from a folder in
+  Panic's form (ImageMagick), into `audion-faces/` beside the mods. `audion/panic-faces.json` lists
+  every face in Panic's archives by name and by where its bytes lie, so that Get More Faces can fetch
+  one alone (`bin/audion-fetch`, with `curl` and `perl` or `python3`); no face of Panic's is in the mod
+  but the two Audion 3 came with. `audion-fonts.js` has the measures of the fonts a face's text is set in. `bin/` has `simpletext`, `bbedit`,
+  `pictureviewer`, `acrobat`, `audion` and `audion-face`, shell scripts that open a file from a terminal.
 
 ## Watch out
 

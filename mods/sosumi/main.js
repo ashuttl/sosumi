@@ -86,6 +86,7 @@ import Changes from "./changes.js";
 import TextStyle from "./textstyle.js";
 import Audion from "./audion.js";
 import AudionPrefs from "./audionprefs.js";
+import AudionStream from "./audionstream.js";
 import TrashWindow from "./trashwin.js";
 import PageSetup from "./pagesetup.js";
 import PictureViewer, { PictureAbout } from "./pictureviewer.js";
@@ -93,7 +94,7 @@ import Acrobat, { AcrobatAbout, AcrobatGoTo, AcrobatFind } from "./acrobat.js";
 import GetInfo from "./getinfo.js";
 import TextFind from "./textfind.js";
 
-const ROLES = { "get-info": GetInfo, "text-find": TextFind, acrobat: Acrobat, "ar-about": AcrobatAbout, "ar-goto": AcrobatGoTo, "ar-find": AcrobatFind, pictureviewer: PictureViewer, "pv-about": PictureAbout, menubar: MenuBar, spaces: Spaces, agents: Agents, status: Status, drag: Drag, frame: Frame, window: PaneWindow, tabs: Tabs, menu: Menu, about: About, "control-panels": Folder, desk: Desk, appearance: Appearance, sticky: Sticky, alert: Alert, "note-info": NoteInfo, calculator: Calculator, puzzle: Puzzle, "terminal-menu": TerminalMenu, toast: Toast, rename: Rename, files: Files, simpletext: SimpleText, bbedit: BBEdit, "bb-dialog": BBDialog, "bb-about": BBAbout, "zoom-rects": ZoomRects, "date-time": DateTime, changes: Changes, "text-style": TextStyle, audion: Audion, "audion-prefs": AudionPrefs, "audion-guide": AudionGuide, trash: TrashWindow, "page-setup": PageSetup };
+const ROLES = { "get-info": GetInfo, "text-find": TextFind, acrobat: Acrobat, "ar-about": AcrobatAbout, "ar-goto": AcrobatGoTo, "ar-find": AcrobatFind, pictureviewer: PictureViewer, "pv-about": PictureAbout, menubar: MenuBar, spaces: Spaces, agents: Agents, status: Status, drag: Drag, frame: Frame, window: PaneWindow, tabs: Tabs, menu: Menu, about: About, "control-panels": Folder, desk: Desk, appearance: Appearance, sticky: Sticky, alert: Alert, "note-info": NoteInfo, calculator: Calculator, puzzle: Puzzle, "terminal-menu": TerminalMenu, toast: Toast, rename: Rename, files: Files, simpletext: SimpleText, bbedit: BBEdit, "bb-dialog": BBDialog, "bb-about": BBAbout, "zoom-rects": ZoomRects, "date-time": DateTime, changes: Changes, "text-style": TextStyle, audion: Audion, "audion-prefs": AudionPrefs, "audion-guide": AudionGuide, "audion-stream": AudionStream, trash: TrashWindow, "page-setup": PageSetup };
 
 // How tall a window's title bar is, from the window's top, for a press on one that is behind (below): a
 // note's nine px inside its edge, the Calculator's, and a Platinum window's. And how much of its measured

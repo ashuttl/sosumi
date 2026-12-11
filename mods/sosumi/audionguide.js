@@ -140,7 +140,14 @@ function plant() {
   const now = put(
     folderOfTracks({ id: "now", label: "Now Playing", depth: 0, root: "now" }, () => cliampCall("queue.list", { limit: MOST }), (_t, i) => () => cliampCall("queue.play", { index: i })),
   );
-  const mine = put(folderOfTracks({ id: "stations", label: "My Stations", depth: 0, root: "stations" }, () => cliampCall("provider.tracks", { ...STATIONS, limit: MOST }), (t) => playAlone(t)));
+  // Until a first station is kept there is no such playlist, and cliamp says so as a failure: that is an
+  // empty list, not a fault (a new person's My Stations read "cliamp did not answer": 7 Dec 2026).
+  const stations = () =>
+    cliampCall("provider.tracks", { ...STATIONS, limit: MOST }).catch((e) => {
+      if (/no such file/i.test(String(e))) return { tracks: [] };
+      throw e;
+    });
+  const mine = put(folderOfTracks({ id: "stations", label: "My Stations", depth: 0, root: "stations" }, stations, (t) => playAlone(t)));
   G.roots = [now, mine];
 }
 
@@ -215,7 +222,7 @@ function rows() {
     out.push(node);
     if (!node.folder || !node.open) return;
     if (node.state === "loading" && !node.kids.length) out.push({ id: `${id}/…`, label: "Reading…", depth: node.depth + 1, dim: true });
-    else if (node.state === "failed") out.push({ id: `${id}/!`, label: "cliamp did not answer", depth: node.depth + 1, dim: true });
+    else if (node.state === "failed") out.push({ id: `${id}/!`, label: "The list could not be loaded", depth: node.depth + 1, dim: true });
     else if (node.state === "loaded" && !node.kids.length) out.push({ id: `${id}/0`, label: "Nothing here", depth: node.depth + 1, dim: true });
     node.kids.forEach(walk);
   };

@@ -13,6 +13,14 @@
 // underlined, the names of the two lines in bold. The tab and the pane round it are the
 // Appearance control panel's (appearance.js), which Audion's are like.
 //
+// Ours: Get More Faces…, at the foot. Smoothface 2's own third line said "Click here to download more
+// cool faces!", and Panic has kept them all, nearly nine hundred. Pressed, and agreed to, the list holds
+// every one of them by name (Andrew, 7 Dec 2026: "list all by name at once and fetch each only when
+// chosen"). A face that is not on this computer yet is fetched from Panic's own server when it is
+// chosen and has stayed chosen a moment (audion.js: getFace), which takes about a second; then it is
+// like any other. None of them is passed on by Sosumi. With so many, letters typed go to the first face
+// of that name.
+//
 // Left out, being hooked up to nothing: "Use alpha channels" (a face is always drawn with its
 // shape and shadow), "Live control window dragging" (an outline follows a drag here, as for
 // every window) and the hue adjustment; and so the window is shorter than Audion's by their
@@ -26,10 +34,10 @@
 import { div, image } from "gpui-kit";
 import { v_flex } from "gpui-base";
 import { props, exec, appHome, readTextFile, run, shared, setShared, window as appWindow } from "herdr";
-import { C, charcoal, geneva, icon, textWidth, framed, line, cell, rest, closeOverlay, BEHIND, keyOf } from "./kit.js";
+import { C, charcoal, geneva, icon, textWidth, framed, line, cell, rest, closeOverlay, BEHIND, keyOf, alert, platform } from "./kit.js";
 import { pushButton, defaultButton, ListBox } from "./controls.js";
 import { floatHandle, noteFloat } from "./drag.js";
-import { FACE_FOLDERS, DEFAULT_FACE, faceId, audionKey } from "./audion.js";
+import { FACE_FOLDERS, DEFAULT_FACE, faceId, audionKey, hexOf, panicFaces } from "./audion.js";
 
 const NAME = "audion-prefs";
 const key = (what) => `sosumi.${NAME}.${what}`;
@@ -44,7 +52,25 @@ const WORDS = { names: 99, values: 106, description: 172, url: 194 };
 const LINK = "#0000dd";
 
 const list = new ListBox("au-faces", LIST.rows, LIST.w);
-const S = { faces: null, chosen: null, reading: 0 };
+// here: the faces on this computer. faces: those and, once asked for, Panic's others, by name.
+// chosenAt: when the chosen face was chosen; getting: the one being fetched; fetched: those fetched and
+// not yet read; why: for a face that could not be fetched, the reason.
+const S = { here: null, faces: null, chosen: null, reading: 0, panic: null, chosenAt: 0, getting: null, why: {}, fetched: {}, got: null, typed: "", typedAt: 0 };
+const REST = 350; // ms a face of Panic's stays chosen before it is fetched: the arrow keys pass over many
+const WHY = {
+  "no-answer": "Panic’s server did not answer.",
+  changed: "Panic’s archive is not as it was.",
+  "no-curl": "Fetching needs curl.",
+  "no-unpacker": "Unpacking needs perl or python3.",
+  "no-imagemagick": "Needs ImageMagick.",
+};
+const byName = (a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0);
+// The list: the faces here, and with them Panic's that are not, once those have been asked for.
+function merge() {
+  const here = S.here ?? [];
+  const more = shared("sosumi.audion.more") === true && S.panic ? S.panic.filter((f) => !here.some((h) => h.id === f.id)).map((f) => ({ id: f.id, name: f.name, panic: true, info: [], about: null, margin: 0 })) : [];
+  S.faces = [...here, ...more].sort(byName);
+}
 
 // The faces there are: those that came with the mod and any others (audion.js), each with its name,
 // its maker's words and whether it brought a picture of itself. By name.
@@ -64,9 +90,7 @@ async function readFaces() {
       }
     }
   }
-  const order = (f) => f.name.toLowerCase();
-  found.sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
-  return found;
+  return found.sort(byName);
 }
 
 // An address that opens: a web page, or a letter to its maker. (Many a face gives its maker's name or a
@@ -93,29 +117,45 @@ export default class AudionPrefs {
     }
     list.onScroll = () => setShared(key("tick"), Date.now());
     // The list is read when the window opens, and again if a reading was dropped with the copy that began it.
-    if (!S.faces && Date.now() - S.reading > 8000) {
-      S.reading = Date.now();
-      cx.spawn(async (cx) => {
-        S.faces = await readFaces();
-        S.chosen ??= faceId();
-        list.reveal(S.faces.findIndex((f) => f.id === S.chosen));
-        setShared(key("tick"), Date.now());
-        cx.notify();
-      });
-    }
+    if (!S.faces && Date.now() - S.reading > 8000) this.read(cx);
+    // A face of Panic's that has stayed chosen a moment is fetched, one at a time.
+    cx.timer.every(100, (cx) => {
+      // (Whichever way it came to be chosen: by a press, a key, or being the face in use when the list grew.)
+      const f = S.faces?.find((f) => f.id === S.chosen);
+      if (!f?.panic || S.getting || S.why[f.id] || S.fetched[f.id] || Date.now() - S.chosenAt < REST) return;
+      S.getting = f.id;
+      run(`sosumi.audion-getface-${f.id}`);
+      cx.notify();
+    });
     for (const ms of [150, 500, 1500]) cx.timer.after(ms, (cx) => cx.notify());
+  }
+
+  read(cx) {
+    S.reading = Date.now();
+    cx.spawn(async (cx) => {
+      S.here = await readFaces();
+      S.panic ??= (await panicFaces()).faces;
+      merge();
+      S.chosen ??= faceId();
+      list.reveal(S.faces.findIndex((f) => f.id === S.chosen));
+      setShared(key("tick"), Date.now());
+      cx.notify();
+    });
   }
 
   // Closed: what was chosen and not saved is forgotten, and the faces are read afresh next time.
   shut() {
     S.faces = null;
+    S.here = null;
     S.chosen = null;
+    S.why = {};
     S.reading = 0;
     setShared(key("hidden"), true);
     closeOverlay(this.id);
   }
 
   save() {
+    if (S.faces?.find((f) => f.id === S.chosen)?.panic) return; // not here yet
     if (S.chosen) run(`sosumi.audion-face-${S.chosen}`);
     this.shut();
   }
@@ -165,8 +205,56 @@ export default class AudionPrefs {
     return [strip, top];
   }
 
+  // A face chosen in the list: one of Panic's that is not here yet is to be fetched.
+  choose(f) {
+    S.chosen = f.id;
+    S.chosenAt = Date.now();
+    setShared(key("tick"), Date.now());
+  }
+
+  // Get More Faces…: asked first, since from then on choosing a face may fetch it from someone else's server.
+  getMore() {
+    alert({
+      message: "Show the faces Panic has kept?\nNearly nine hundred faces were made for Audion. Each one is fetched from Panic’s server when you choose it.",
+      ok: "Show Faces",
+      run: ["sosumi.audion-faces-more"],
+      sign: "note",
+    });
+  }
+
   render(cx) {
     shared(key("tick"));
+    // Panic's faces have been asked for, or put away: the list is made again.
+    const more = shared("sosumi.audion.more") === true;
+    if (S.faces && more !== S.more) {
+      merge();
+      list.count = S.faces.length; // (before it is next drawn, so that the chosen face can be scrolled to)
+      list.reveal(S.faces.findIndex((f) => f.id === S.chosen));
+      cx.timer.after(50, () => this.handle.focus()); // the question that was asked had the keys
+    }
+    S.more = more;
+    // A face has been fetched, or could not be (audion.js): it is no longer being fetched, and one that
+    // could not be says why. (One that was is read with the rest, below: "made" has moved on.)
+    const got = shared("sosumi.audion.got") ?? null;
+    if (got && got.at !== S.got) {
+      S.got = got.at;
+      if (S.getting === got.id) S.getting = null;
+      if (got.ok) S.fetched[got.id] = true;
+      if (!got.ok) S.why[got.id] = WHY[got.why] ?? "It could not be fetched.";
+      if (!got.ok && got.why === "no-imagemagick") alert({ message: `The face could not be made ready, because ImageMagick is not installed.\nIt is what makes a face’s pictures ready on this computer. Install it (${platform() === "macos" ? "brew install imagemagick" : "the package is “imagemagick”"}) and try again.`, ok: "OK", cancel: false, sign: "stop" });
+    }
+    // A face made ready while the window is open (one dropped here, or bin/audion-face) is listed, and chosen.
+    const made = shared("sosumi.audion.made") ?? null;
+    if (made !== S.made) {
+      const first = S.made === undefined;
+      S.made = made;
+      if (!first) {
+        // One dropped here, or added by bin/audion-face, is chosen (the face showing, which it now is);
+        // one fetched because it was chosen in the list stays chosen.
+        if (!(got?.ok && got.id === S.chosen)) S.chosen = null;
+        this.read(cx);
+      }
+    }
     const active = appWindow()?.active !== false && props()?.wm?.top !== false;
     const faces = S.faces ?? [];
     const at = faces.findIndex((f) => f.id === S.chosen);
@@ -178,9 +266,9 @@ export default class AudionPrefs {
       faces.map((f) => f.name),
       at,
       (i, e) => {
-        S.chosen = faces[i].id;
-        setShared(key("tick"), Date.now());
-        if (e.click_count >= 2) this.save();
+        this.choose(faces[i]);
+        this.handle.focus();
+        if (e.click_count >= 2 && !faces[i].panic) this.save();
       },
     );
     // The picture the face brought of itself, in a black line, sunk one px.
@@ -204,6 +292,20 @@ export default class AudionPrefs {
           .h(WELL.size)
           .overflow_hidden()
           .bg(C.g3)
+          // One of Panic's that is not here yet: where its picture will be, what is happening.
+          .when(Boolean(face?.panic), (el) =>
+            el.child(
+              geneva(div())
+                .absolute()
+                .left(8)
+                .right(8)
+                .top(WELL.size / 2 - 7)
+                .flex()
+                .justify_center()
+                .text_color("#555555")
+                .child(S.why[face.id] ?? "Fetching from Panic…"),
+            ),
+          )
           .when(Boolean(face?.about), (el) =>
             el.child(
               image(`${face.dir}/about.png`)
@@ -270,19 +372,35 @@ export default class AudionPrefs {
           .h(INSIDE.h - 31 - 3 - PANE.h - 2)
           .w_full()
           .flex_none()
+          .child(
+            more
+              ? geneva(div()).absolute().left(13).top(15).w(190).truncate().text_color(active ? "#555555" : BEHIND.text).child(`${faces.length} faces, fetched when chosen`)
+              : div().absolute().left(12).top(11).child(pushButton("au-prefs-more", "Get More Faces…", { width: 122, disabled: !active, onClick: () => this.getMore() })),
+          )
           .child(div().absolute().right(14 + 64 + 13).top(11).child(pushButton("au-prefs-cancel", "Cancel", { width: 58, disabled: !active, onClick: () => this.shut() })))
-          .child(div().absolute().right(11).top(8).child(defaultButton("au-prefs-save", "Save", { width: 58, disabled: !active || !face, onClick: () => this.save() }))),
+          .child(div().absolute().right(11).top(8).child(defaultButton("au-prefs-save", "Save", { width: 58, disabled: !active || !face || Boolean(face.panic), onClick: () => this.save() }))),
       )
+      // A face's folder dropped on the window is made ready, as bin/audion-face does (audion.js).
+      .on_drop((e) => {
+        for (const path of e.paths ?? []) run(`sosumi.audion-addface-${hexOf(path)}`);
+      })
       .on_key_down((e, cx) => {
         if (keyOf(e) === "enter" || keyOf(e) === "return") this.save();
         else if (keyOf(e) === "escape" || keyOf(e) === "cmd-.") this.shut();
         else if (keyOf(e) === "down" || keyOf(e) === "up") {
           const next = Math.min(faces.length - 1, Math.max(0, at + (keyOf(e) === "down" ? 1 : -1)));
           if (faces[next]) {
-            S.chosen = faces[next].id;
+            this.choose(faces[next]);
             list.reveal(next);
-            setShared(key("tick"), Date.now());
           }
+        } else if (/^(shift-)?[a-z0-9]$/.test(keyOf(e)) && faces.length) {
+          // Letters typed: the first face whose name begins with what has been typed in the last second.
+          S.typed = (Date.now() - S.typedAt < 1000 ? S.typed : "") + keyOf(e).slice(-1);
+          S.typedAt = Date.now();
+          const to = faces.findIndex((f) => f.name.toLowerCase() >= S.typed);
+          const next = to < 0 ? faces.length - 1 : to;
+          this.choose(faces[next]);
+          list.reveal(next);
         } else if (!audionKey(e)) return; // the keys of Audion's menus
         cx.stop_propagation();
         cx.notify();

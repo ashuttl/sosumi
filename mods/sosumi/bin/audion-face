@@ -1,0 +1,25 @@
+#!/bin/sh
+# Adds a face to Audion, in the Herdr window that is showing the Sosumi layout:
+#
+#     audion-face ~/Downloads/Faces/TokyoBay
+#
+# A face is a folder of PNGs and an index.json, as Panic published every one of Audion's:
+# https://download.panic.com/audion-viewer/ ("Faces - 2021-01-05.zip"). Several may be given. Each is
+# made ready, listed in Audion's Preferences from then on, and the last is shown. A folder dropped on
+# Audion's face or on its Preferences window does the same.
+#
+# The faces are kept in ~/.config/herdr-app/audion-faces. To take one away, delete its folder there.
+# Making one ready needs ImageMagick.
+#
+# How: a command to a mod carries only its name, so the path goes in the name, as the hex of its
+# bytes ("sosumi.audion-addface-<hex>": menubar.js, audion.js, audionface.js).
+set -eu
+[ $# -ge 1 ] || { echo "usage: audion-face FACE-FOLDER..." >&2; exit 64; }
+for face; do
+  [ -f "$face/index.json" ] && [ -f "$face/base.png" ] || { echo "audion-face: $face is not a face (it has no index.json and base.png)" >&2; exit 66; }
+done
+for face; do
+  path=$(cd "$face" && pwd -P)
+  hex=$(printf '%s' "$path" | od -An -v -tx1 | tr -d ' \n')
+  herdr-app do "sosumi.audion-addface-$hex" >/dev/null
+done

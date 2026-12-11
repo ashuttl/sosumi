@@ -44,14 +44,21 @@
 //   sosumi.audion.now      what is playing, as last heard, less the time: for the menus
 //   sosumi.audion.ours     true while the cliamp that runs is one Audion started
 //   sosumi.audion.loud     the volume to go back to, while muted
+//   sosumi.audion.more     true once Get More Faces… has been pressed: Preferences lists Panic's faces too
+//   sosumi.audion.got      the face last fetched from Panic: { id, ok, why, at } (audionprefs.js)
+//   sosumi.audion.remote   false: Audion never shows what another program is playing (below, "elsewhere")
 // Commands ("sosumi.audion-<what>", heard by the menu bar's copy: audionCommand): start, play, stop,
-// next, prev, mute, shuffle, repeat-all, repeat-one, open, quit, face-<a face's folder>, and
-// open-<hex of a path>, a file or a folder to play (the mod's bin/audion sends it).
+// next, prev, mute, shuffle, repeat-all, repeat-one, open, quit, face-<a face's folder>,
+// open-<hex of a path>, a file or a folder to play (the mod's bin/audion sends it), stream, which asks
+// for an address (audionstream.js), and stream-<hex of an address>, which plays what is there.
 
 import { div, image } from "gpui-kit";
 import { props, exec, pickFiles, appHome, readTextFile, shared, setShared, checking, run, window as appWindow } from "herdr";
 import { alert, platform, geneva10Width, textWidth, keyOf } from "./kit.js";
 import { floatHandle, noteFloat, liveDrags } from "./drag.js";
+import { askStream } from "./audionstream.js";
+import { FACE_FONTS } from "./audion-fonts.js";
+import { makeFace, faceSlug } from "./audionface.js";
 
 const NAME = "audion";
 const K = "sosumi.audion";
@@ -66,7 +73,9 @@ const POLL = 1000; // ms between asking cliamp what it is doing
 
 // ---- the player. Kept by the module, which every copy of the mod shares.
 
-const now = { ok: false, state: "stopped", title: "", artist: "", album: "", stream: false, index: -1, total: 0, position: 0, duration: 0, volume: 0, shuffle: false, repeat: "Off", at: 0 };
+// `cliamp`: does cliamp answer? `remote`: the name of another program whose music this is (below,
+// "elsewhere"), or null when it is Audion's own. `ok` is either.
+const now = { ok: false, cliamp: false, remote: null, state: "stopped", title: "", artist: "", album: "", stream: false, index: -1, total: 0, position: 0, duration: 0, volume: 0, shuffle: false, repeat: "Off", at: 0 };
 let asked = 0; // when cliamp was last asked
 let asking = false;
 let starting = null;
@@ -105,30 +114,42 @@ async function hear() {
       }
     }
     const t = s?.track ?? {};
-    Object.assign(now, {
-      ok: Boolean(s?.ok),
-      state: s?.state ?? "stopped",
-      title: t.title ?? "",
-      artist: t.artist ?? "",
-      album: t.album ?? "",
-      stream: Boolean(t.stream),
-      path: t.path ?? "",
-      index: typeof s?.index === "number" ? s.index : -1,
-      total: s?.total ?? 0,
-      position: s?.position ?? 0,
-      duration: s?.duration ?? 0,
-      volume: typeof s?.volume === "number" ? s.volume : 0,
-      shuffle: Boolean(s?.shuffle),
-      repeat: s?.repeat ?? "Off",
-      at: Date.now(),
-    });
-    const said = JSON.stringify([now.ok, now.state, now.title, now.artist, now.album, now.stream, now.index, now.total, now.volume, now.shuffle, now.repeat, now.path]);
+    // Nothing of Audion's own playing: is anything else? And the other way about: when Audion begins
+    // to play, what it was showing of another program's is paused, so that two do not sound at once.
+    const own = Boolean(s?.ok) && (s.state ?? "stopped") !== "stopped";
+    const other = own ? null : await elsewhere();
+    if (own && s.state === "playing" && there.name && there.playing) void tellOther("Pause").catch(() => null);
+    if (own) Object.assign(there, { name: "", playing: false });
+    if (other) {
+      Object.assign(now, { ok: true, cliamp: Boolean(s?.ok), ...other, volume: typeof s?.volume === "number" ? s.volume : 0, shuffle: false, repeat: "Off", at: Date.now() });
+    } else {
+      Object.assign(now, {
+        ok: Boolean(s?.ok),
+        cliamp: Boolean(s?.ok),
+        remote: null,
+        state: s?.state ?? "stopped",
+        title: t.title ?? "",
+        artist: t.artist ?? "",
+        album: t.album ?? "",
+        stream: Boolean(t.stream),
+        path: t.path ?? "",
+        index: typeof s?.index === "number" ? s.index : -1,
+        total: s?.total ?? 0,
+        position: s?.position ?? 0,
+        duration: s?.duration ?? 0,
+        volume: typeof s?.volume === "number" ? s.volume : 0,
+        shuffle: Boolean(s?.shuffle),
+        repeat: s?.repeat ?? "Off",
+        at: Date.now(),
+      });
+    }
+    const said = JSON.stringify([now.ok, now.state, now.title, now.artist, now.album, now.stream, now.index, now.total, now.volume, now.shuffle, now.repeat, now.path, now.remote]);
     if (said !== hear.said) {
       hear.said = said;
       setShared(`${K}.now`, said);
     }
     // Its list, for the Control Strip's CD module: read again when the item playing or the list's length is another.
-    const listed = JSON.stringify([now.ok, now.index, now.total, now.path]);
+    const listed = JSON.stringify([now.cliamp, now.remote, now.index, now.total, now.path]);
     if (listed !== hear.listed) {
       hear.listed = listed;
       void readQueue();
@@ -138,13 +159,96 @@ async function hear() {
   }
 }
 
+// ---- elsewhere: what another program is playing
+//
+// While Audion plays nothing of its own, it shows what something else on the computer is playing, a
+// music program or a page in a browser, and its play, previous and next buttons work that: Audion as
+// a remote. Audion had a Control Strip module and a "New Control Window" for working it from elsewhere;
+// this is the other way about, and ours. Opening anything in Audion takes the face back (and pauses the
+// other). It is asked of the system and not of any one program: on Linux of MPRIS, which Spotify,
+// browsers, VLC and the rest all answer, through `busctl`, which systemd brings (no playerctl needed).
+// NOT BUILT on the Mac (`media-control` and AppleScript would do it: reference/audion/NEXT.md).
+//
+// Which program: one that is playing; and the one being shown stays while it is only paused, so that
+// its pause button can start it again. Audion's own cliamp is left out, by its process number.
+const there = { name: "", playing: false, asked: 0, none: 0 }; // the program shown: its name on the bus
+const MPRIS = "/org/mpris/MediaPlayer2";
+const ELSEWHERE = `
+command -v busctl >/dev/null 2>&1 || exit 0
+me=$(cat "\${XDG_CONFIG_HOME:-$HOME/.config}/cliamp/cliamp.sock.pid" 2>/dev/null)
+get() { busctl --user --json=short get-property "$1" ${MPRIS} "$2" "$3" 2>/dev/null </dev/null; }
+pick=
+busctl --user list --no-legend 2>/dev/null | { while read -r name pid rest; do
+  case "$name" in org.mpris.MediaPlayer2.*) ;; *) continue ;; esac
+  [ -n "$me" ] && [ "$pid" = "$me" ] && continue
+  case "$(get "$name" org.mpris.MediaPlayer2.Player PlaybackStatus)" in
+  *'"Playing"'*) pick=$name; break ;;
+  *'"Paused"'*) [ "$name" = "$1" ] && pick=$name ;;
+  esac
+done
+[ -n "$pick" ] || exit 0
+echo "name $pick"
+for what in PlaybackStatus Metadata Position CanGoNext CanGoPrevious; do echo "$what $(get "$pick" org.mpris.MediaPlayer2.Player $what)"; done
+echo "Identity $(get "$pick" org.mpris.MediaPlayer2 Identity)"; }
+`;
+// What is playing elsewhere, as `now` has it, or null.
+async function elsewhere() {
+  if (platform() !== "linux" || shared(`${K}.remote`) === false) return null;
+  // With nothing found, it is asked for every other second.
+  if (!there.name && Date.now() - there.asked < 1900) return null;
+  there.asked = Date.now();
+  const r = await exec("sh", ["-c", ELSEWHERE, "sh", there.name], { timeout: 4000 }).catch(() => null);
+  const got = {};
+  for (const line of (r?.stdout ?? "").split("\n")) {
+    const i = line.indexOf(" ");
+    if (i < 1) continue;
+    const key = line.slice(0, i);
+    if (key === "name") got.name = line.slice(i + 1);
+    else
+      try {
+        got[key] = JSON.parse(line.slice(i + 1)).data;
+      } catch {}
+  }
+  if (!got.name || !["Playing", "Paused"].includes(got.PlaybackStatus)) {
+    Object.assign(there, { name: "", playing: false });
+    return null;
+  }
+  const m = got.Metadata ?? {};
+  const of = (k) => m[k]?.data;
+  const names = (v) => (Array.isArray(v) ? v.join(", ") : String(v ?? ""));
+  const program = String(got.Identity ?? got.name.split(".")[3] ?? "");
+  Object.assign(there, { name: got.name, playing: got.PlaybackStatus === "Playing" });
+  const number = Number(of("xesam:trackNumber")) || 0;
+  const skips = got.CanGoNext === true || got.CanGoPrevious === true;
+  return {
+    remote: program,
+    state: got.PlaybackStatus === "Playing" ? "playing" : "paused",
+    title: String(of("xesam:title") || program),
+    artist: names(of("xesam:artist")),
+    album: String(of("xesam:album") ?? ""),
+    stream: true, // it comes from elsewhere: the net light, and the face's streaming animation
+    path: String(of("xesam:url") ?? ""),
+    index: number > 0 ? number - 1 : -1,
+    total: skips ? 2 : 1, // what the buttons and menus go by: something to play, and whether to skip
+    position: (Number(got.Position) || 0) / 1e6,
+    duration: (Number(of("mpris:length")) || 0) / 1e6,
+  };
+}
+// A word to the program being shown: PlayPause, Pause, Next, Previous.
+async function tellOther(word) {
+  if (!there.name) return;
+  await exec("busctl", ["--user", "call", there.name, MPRIS, "org.mpris.MediaPlayer2.Player", word], { timeout: 4000 }).catch(() => null);
+  there.asked = 0;
+  await hear();
+}
+
 // cliamp's list as last read: each item's name, the first QUEUE_MOST of them. The strip's menu shows it (strip.js).
 const QUEUE_MOST = 30;
 let queue = [];
 /** The names of the items in cliamp's list, as last read, in order (no more than thirty). */
 export const queueNow = () => queue;
 async function readQueue() {
-  const r = now.ok ? await cliamp(["remote", "call", "queue.list", "--params", JSON.stringify({ limit: QUEUE_MOST }), "--wait"], 8000) : null;
+  const r = now.cliamp && !now.remote ? await cliamp(["remote", "call", "queue.list", "--params", JSON.stringify({ limit: QUEUE_MOST }), "--wait"], 8000) : null;
   let tracks = [];
   try {
     tracks = JSON.parse(r?.stdout ?? "null")?.job?.result?.tracks ?? [];
@@ -166,21 +270,21 @@ function start() {
   starting ??= (async () => {
     try {
       await hear();
-      if (now.ok) return true;
+      if (now.cliamp) return true;
       const has = await exec("sh", ["-c", "command -v cliamp"], { timeout: 5000 }).catch(() => ({ code: 1 }));
       if (has.code !== 0) {
-        alert({ message: `Audion cannot play anything: it plays through cliamp, which is not installed.\nInstall it (${platform() === "macos" ? "brew install cliamp" : "from your package manager, or github.com/bjarneo/cliamp"}), then open Audion again.`, ok: "OK", cancel: false, sign: "stop" });
+        alert({ message: `Audion cannot play anything: it plays through cliamp, which is not installed.\nInstall it (${platform() === "macos" ? "brew install bjarneo/cliamp/cliamp" : "from your package manager, or github.com/bjarneo/cliamp"}), then open Audion again.`, ok: "OK", cancel: false, sign: "stop" });
         return false;
       }
       await exec("sh", ["-c", "nohup cliamp --daemon >/dev/null 2>&1 &"], { timeout: 5000 }).catch(() => null);
-      for (let i = 0; i < 20 && !now.ok; i++) {
+      for (let i = 0; i < 20 && !now.cliamp; i++) {
         await wait(0.2);
         await hear();
       }
-      if (!now.ok) return false;
+      if (!now.cliamp) return false;
       setShared(`${K}.ours`, true);
       // Its radio stations arrive a moment after it answers: they are waited for, a second or two, and cleared.
-      for (let i = 0; i < 8 && now.total === 0; i++) {
+      for (let i = 0; i < 8 && now.total === 0 && !now.remote; i++) {
         await wait(0.25);
         await hear();
       }
@@ -220,6 +324,39 @@ export async function openSounds(paths) {
   for (const f of files) await cliamp(["queue", f]);
   await cliamp(["play"]);
   await hear();
+}
+
+/**
+ * Plays what is at an address, in place of what was there: Audion's Open Stream…. A station, a .pls or
+ * .m3u, a podcast's feed or a sound file on a server: whatever cliamp can play from. An address with
+ * nothing before its server's name is taken to be http's, as Audion's help wrote them.
+ */
+export async function openStream(address) {
+  let at = String(address).trim();
+  if (!at) return;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(at) || /^[^/]+:\d+(\/|$)/.test(at)) at = `http://${at}`;
+  setShared(`${K}.stream`, at);
+  if (!(await start())) return;
+  const sorry = () => alert({ message: `The stream could not be opened.\n${at}`, ok: "OK", cancel: false, sign: "stop" });
+  await cliamp(["stop"]);
+  await cliamp(["remote", "call", "queue.clear", "--wait"]);
+  try {
+    await cliampCall("url.load", { path: at, play: true });
+  } catch (e) {
+    console.log(`sosumi audion: ${e}`);
+    await hear();
+    return void sorry();
+  }
+  // cliamp takes an address it cannot play into its list all the same, and then stops: it is given a
+  // while to begin, and if it has not, the list is cleared again and the box says so.
+  for (let i = 0; i < 24; i++) {
+    await wait(0.5);
+    await hear();
+    if (now.state === "playing") return;
+  }
+  await cliamp(["remote", "call", "queue.clear", "--wait"]);
+  await hear();
+  sorry();
 }
 
 // Open…: the Mac's own box, for sound files (as Place Picture asks for a picture: appearance.js).
@@ -269,11 +406,11 @@ async function quit() {
   setShared(`${K}.hidden`, true);
   setShared(`${K}-prefs.hidden`, true); // its Preferences go with it
   setShared(`${K}-guide.hidden`, true); // and its Stream Guide
-  if (!now.ok) return;
+  if (!now.cliamp) return;
   await cliamp(["stop"]);
   if (shared(`${K}.ours`) === true) {
     setShared(`${K}.ours`, false);
-    await exec("sh", ["-c", 'kill -INT "$(cat "$HOME/.config/cliamp/cliamp.sock.pid")"'], { timeout: 5000 }).catch(() => null);
+    await exec("sh", ["-c", 'kill -INT "$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/cliamp/cliamp.sock.pid")"'], { timeout: 5000 }).catch(() => null);
   }
   await hear();
 }
@@ -283,6 +420,13 @@ export function audionCommand(c) {
   const fail = (e) => console.log(`sosumi audion: ${c} failed: ${e}`);
   // The face has opened: a cliamp is found or started. (Not while the mod is only being checked.)
   if (c === "start") return void (checking() ? null : start().catch(fail));
+  // What another program is playing (elsewhere): play, previous and next are said to it, and the rest
+  // of these, which are cliamp's, do nothing.
+  if (now.remote) {
+    const word = { play: "PlayPause", next: "Next", prev: "Previous" }[c];
+    if (word) return void tellOther(word).catch(fail);
+    if (["stop", "mute", "shuffle", "repeat-all", "repeat-one"].includes(c)) return;
+  }
   if (c === "play") return void tell(now.state === "stopped" ? "play" : "toggle").catch(fail);
   if (c === "stop") return void tell("stop").catch(fail);
   if (c === "next") return void tell("next").catch(fail);
@@ -304,6 +448,11 @@ export function audionCommand(c) {
   // An item of the list, by its place in it, from the strip's menu.
   if (/^track-\d+$/.test(c)) return void cliampCall("queue.play", { index: Number(c.slice(6)) }).catch(fail);
   if (c === "open") return void askOpen().catch(fail);
+  if (c === "stream") return void (checking() ? null : askStream());
+  if (c.startsWith("stream-")) {
+    setShared(`${K}.hidden`, false);
+    return void openStream(decodeURIComponent(c.slice(7).replace(/../g, "%$&"))).catch(fail);
+  }
   if (c === "quit" || c === "close") return void quit().catch(fail);
   // A face chosen, by its folder's name.
   if (c.startsWith("face-")) return void setShared(`${K}.face`, c.slice(5));
@@ -311,6 +460,22 @@ export function audionCommand(c) {
     const path = decodeURIComponent(c.slice(5).replace(/../g, "%$&"));
     setShared(`${K}.hidden`, false);
     return void openSounds([path]).catch(fail);
+  }
+  // Get More Faces…: Panic's faces are listed from now on, and one of them, by its id, is fetched.
+  if (c === "faces-more") return void setShared(`${K}.more`, true);
+  if (c.startsWith("getface-")) {
+    const id = c.slice(8);
+    adding = adding.then(() => getFace(id)).catch(fail);
+    return;
+  }
+  // A face's folder, as Panic published them, to be made ready and shown ("sosumi.audion-addface-<hex>":
+  // the mod's bin/audion-face sends it, and so does a folder dropped on the face or on Preferences).
+  if (c.startsWith("addface-")) {
+    const path = decodeURIComponent(c.slice(8).replace(/../g, "%$&"));
+    setShared(`${K}.hidden`, false);
+    // One at a time, in the order asked: the last asked for is the one left showing.
+    adding = adding.then(() => addFace(path)).catch(fail);
+    return;
   }
 }
 
@@ -324,6 +489,8 @@ const KEYS = {
   "cmd-[": "audion-prev",
   "cmd--": "audion-mute",
   "cmd-o": "audion-open",
+  "shift-cmd-o": "audion-stream", // Open Stream…
+  "cmd-shift-o": "audion-stream",
   "cmd-r": "audion-repeat-one",
   "alt-cmd-r": "audion-repeat-all",
   "cmd-;": "open-audion-prefs", // Preferences…
@@ -348,6 +515,84 @@ const reading = {};
 
 /** The face to show, by its folder's name. Call from render. */
 export const faceId = () => String(shared(`${K}.face`) ?? DEFAULT_FACE);
+
+// A face made ready since this copy read its faces is read again: `${K}.made` is when the last was made.
+let madeSeen = null;
+function fresh() {
+  const made = shared(`${K}.made`) ?? null;
+  if (made === madeSeen) return;
+  madeSeen = made;
+  for (const id of Object.keys(faces)) delete faces[id];
+}
+
+/** The hex of a path's bytes, as a command carries a path (bin/audion). */
+export const hexOf = (path) => encodeURIComponent(path).replace(/%([0-9A-F]{2})|([^%])/g, (_m, h, c) => (h ? h.toLowerCase() : c.charCodeAt(0).toString(16).padStart(2, "0")));
+
+// Makes a face ready from its folder in Panic's form (audionface.js) and shows it. It goes among the
+// others' faces, outside the mod, where Preferences lists it. A folder that is no face is taken for
+// music and played. Runs in the menu bar's copy, as everything that waits does.
+let adding = Promise.resolve();
+async function addFace(path) {
+  const r = await makeFace(path, `${appHome()}/${FACE_FOLDERS[1]}`, { exec: (command, args) => exec(command, args, { timeout: 120000 }) });
+  if (r.ok) {
+    setShared(`${K}.made`, Date.now());
+    setShared(`${K}.face`, r.id);
+    return;
+  }
+  if (r.why === "not-a-face") return openSounds([path]);
+  console.log(`sosumi audion: the face at ${path} could not be made ready: ${r.detail}`);
+  alert({
+    message:
+      r.why === "no-imagemagick"
+        ? `The face could not be made ready, because ImageMagick is not installed.\nIt is what makes a face's pictures ready on this computer. Install it (${platform() === "macos" ? "brew install imagemagick" : "the package is “imagemagick”"}) and try again.`
+        : `The face “${path.replace(/\/+$/, "").split("/").pop()}” could not be made ready.`,
+    ok: "OK",
+    cancel: false,
+    sign: "stop",
+  });
+}
+
+// ---- the faces Panic has kept (Get More Faces…: audionprefs.js)
+//
+// Nearly nine hundred faces were made for Audion, and Panic converted and published every one. None is
+// passed on by Sosumi: the mod has a list of their names and of where each lies in Panic's archives
+// (audion/panic-faces.json, by tools/audion_panic_index.py), and a face is fetched from Panic's own
+// server when it is chosen, alone (bin/audion-fetch asks for the part of the archive that holds it, a
+// few hundred K), and made ready as any other (audionface.js).
+let panic = null;
+/** Panic's faces, by name: [{ id, name, at: [name in the archive, archive, first byte, last] }], and the archives. */
+export async function panicFaces() {
+  if (panic) return panic;
+  const text = await readTextFile(`${appHome()}/mods/sosumi/audion/panic-faces.json`).catch(() => null);
+  try {
+    const list = JSON.parse(text);
+    panic = { archives: list.archives, faces: list.faces.map((at) => ({ id: faceSlug(at[0]), name: at[0].trim(), at })) };
+  } catch (e) {
+    console.log(`sosumi audion: cannot read the list of Panic's faces: ${e}`);
+    return { archives: [], faces: [] };
+  }
+  return panic;
+}
+
+// Fetches one of them and makes it ready. It is not shown: Preferences, which asked, lists it.
+async function getFace(id) {
+  const done = (ok, why = "") => setShared(`${K}.got`, { id, ok, why, at: Date.now() });
+  const list = await panicFaces();
+  const face = list.faces.find((f) => f.id === id);
+  if (!face) return done(false, "unknown");
+  const [name, a, first, last] = face.at;
+  const scratch = `${appHome()}/${FACE_FOLDERS[1]}/.fetched`;
+  const r = await exec(`${appHome()}/mods/sosumi/bin/audion-fetch`, [list.archives[a].url, String(first), String(last), name, scratch], { timeout: 180000 }).catch((e) => ({ code: -1, stderr: String(e) }));
+  if (r.code !== 0) {
+    console.log(`sosumi audion: ${name} could not be fetched: ${r.code} ${r.stderr ?? ""}`);
+    return done(false, { 3: "changed", 5: "no-unpacker", 6: "no-curl", 7: "no-answer" }[r.code] ?? "failed");
+  }
+  const made = await makeFace(`${scratch}/${name}`, `${appHome()}/${FACE_FOLDERS[1]}`, { exec: (command, args) => exec(command, args, { timeout: 120000 }) });
+  await exec("rm", ["-rf", scratch], { timeout: 20000 }).catch(() => null);
+  if (!made.ok) console.log(`sosumi audion: ${name} could not be made ready: ${made.detail}`);
+  done(made.ok, made.ok ? "" : made.why);
+  if (made.ok) setShared(`${K}.made`, Date.now());
+}
 
 // Reads a face, from the mod's own or the others'.
 function readFace(id, cx) {
@@ -375,22 +620,70 @@ function readFace(id, cx) {
 
 /** What the face that is showing covers, as rectangles in px from its top left, or nothing yet (wm.js). */
 export function faceShape() {
+  fresh();
   return (faces[faceId()] ?? faces[DEFAULT_FACE])?.shape ?? null;
 }
 
 // The font a line is set in, of those the mod has: [family, size, line height, how far under the line's
-// top its capitals stand, how wide a string is]. Geneva, Monaco and Charcoal are the mod's pixel fonts;
-// Chicago is drawn in Charcoal, its successor; any other in Geneva. Charcoal 10 is drawn in Monaco 9, as
-// Audion 3 drew Smoothface 2's second line (measured; why is not known).
+// top its capitals stand, how wide a string is, what stands for an ellipsis].
+//
+// Geneva, Monaco and Charcoal at 9 to 12 are as they were measured from a capture of Audion 3: Charcoal 10
+// is drawn in Monaco 9, as Audion 3 drew Smoothface 2's second line (why is not known). Every other
+// font the mod carries is drawn as itself, at the nearest size it has (audion-fonts.js has their
+// measures: tools/audion_fonts.py). Chicago has one size, 12. A font the mod has not got is drawn in
+// the nearest it has, where there is a near one (STAND_INS), and otherwise in Geneva. A face asks for 9
+// more often than anything, and often for 6 to 8, which no font here has: those are drawn at 9.
+const STAND_INS = { arial: "helvetica", "arial narrow": "helvetica", "helvetica neue": "helvetica", "times new roman": "times", "courier new": "courier", "new century schlbk": "new york", georgia: "new york", "lucida grande": "geneva", verdana: "geneva", tahoma: "geneva", "trebuchet ms": "geneva" };
 const mono = (advance) => (s) => String(s).length * advance;
+const fonts = {};
 function fontFor(t) {
-  const name = String(t.font).toLowerCase();
+  const key = `${t.font}|${t.size}`;
+  return (fonts[key] ??= fontOf(t));
+}
+function fontOf(t) {
+  let name = String(t.font).toLowerCase().trim();
+  name = STAND_INS[name] ?? name;
   const size = Number(t.size) || 10;
-  if (name === "monaco" || (name === "charcoal" && size < 12)) return size >= 12 ? ["Monaco Pixel 12", 12, 16, 12, mono(7)] : size >= 10 && name === "monaco" ? ["Monaco Pixel 10", 10, 13, 10, mono(6)] : ["Monaco Pixel 9", 9, 12, 8, mono(6)];
-  if (name === "charcoal" || name === "chicago") return ["Charcoal Pixel 12", 12, 16, 12, textWidth];
-  if (size >= 12) return ["Geneva Pixel 12", 12, 16, 12, (s) => geneva10Width(s) * 1.2];
-  if (size <= 9) return ["Geneva Pixel 9", 9, 10, 8, (s) => geneva10Width(s) * 0.9];
-  return ["Geneva Pixel 10", 10, 13, 9, geneva10Width];
+  if (name === "monaco" || (name === "charcoal" && size < 12)) {
+    if (size <= 12 || name === "charcoal") return size >= 12 ? ["Monaco Pixel 12", 12, 16, 12, mono(7), "…"] : size >= 10 && name === "monaco" ? ["Monaco Pixel 10", 10, 13, 10, mono(6), "…"] : ["Monaco Pixel 9", 9, 12, 8, mono(6), "…"];
+  }
+  if (name === "charcoal") return ["Charcoal Pixel 12", 12, 16, 12, textWidth, "…"];
+  const family = FACE_FONTS[name] ?? FACE_FONTS.geneva;
+  // How wide a string is in one of the family's sizes, from the font's own advances.
+  const widthIn = (f) => (str) => {
+    let w = 0;
+    for (const ch of String(str)) {
+      const c = ch.charCodeAt(0);
+      w += ch === "…" ? f.w[95] : c >= 32 && c < 127 ? f.w[c - 32] : f.w[31]; // one it has not got: as wide as its "?"
+    }
+    return w;
+  };
+  if (family === FACE_FONTS.geneva && size < 14) {
+    if (size >= 12) return ["Geneva Pixel 12", 12, 16, 12, widthIn(family[12]), "…"];
+    if (size <= 9) return ["Geneva Pixel 9", 9, 10, 8, widthIn(family[9]), "…"];
+    return ["Geneva Pixel 10", 10, 13, 9, geneva10Width, "…"];
+  }
+  // The nearest size the family has; of two as near, the smaller.
+  const has = Object.keys(family).map(Number).sort((a, b) => Math.abs(a - size) - Math.abs(b - size) || a - b)[0];
+  const f = family[has];
+  return [f.family, has, f.asc + f.desc, f.asc, widthIn(f), f.ellipsis];
+}
+
+// A line that stands still and is too long for its place is cut in its middle, with an ellipsis there
+// (as Panic's own viewer of 2021 does it: read for what it does, none of it copied).
+function fitted(words, room, width, dots) {
+  if (width(words) <= room) return words;
+  const all = Array.from(String(words));
+  let a = Math.ceil(all.length / 2);
+  let b = all.length - a;
+  let out = dots;
+  while (a + b > 0) {
+    if (a >= b) a -= 1;
+    else b -= 1;
+    out = all.slice(0, a).join("").trimEnd() + dots + all.slice(all.length - b).join("").trimStart();
+    if (width(out) <= room) break;
+  }
+  return out;
 }
 
 // The second the digits should show now.
@@ -451,6 +744,7 @@ export default class Audion {
   }
 
   render(cx) {
+    fresh();
     const id = faceId();
     readFace(id, cx);
     if (faces[id] === null) readFace(DEFAULT_FACE, cx);
@@ -525,12 +819,24 @@ export default class Audion {
     if (going) {
       const rest = [s.artist, s.album].filter(Boolean).join(" - ");
       const lines = face.text.artist ? [[face.text.artist, s.title, false], ...(face.text.album ? [[face.text.album, rest, true]] : [])] : face.text.album ? [[face.text.album, s.title, false]] : [];
-      for (const [t, words, scrolls] of lines) {
-        if (!words) continue;
-        const [family, size, line, drop, width] = fontFor(t);
+      for (const [t, said, canScroll] of lines) {
+        if (!said || t.w <= 12) continue; // (a face with no use for a line gives it a rectangle of one px)
+        const [family, size, line, drop, plain, dots] = fontFor(t);
+        // The styles a face may ask of a line, as QuickDraw drew them: bold is each character drawn again
+        // one px to the right, and one px wider; condensed and extended are a px less and a px more
+        // between characters. A line with "justify" stands still, as the title always does (so Panic's
+        // own viewer has it). Italic, underline, outline and shadow are NOT DRAWN.
+        const styles = t.styles ?? [];
+        const bold = styles.includes("bold");
+        const apart = (bold ? 1 : 0) + (styles.includes("extend") ? 1 : 0) - (styles.includes("condense") ? 1 : 0);
+        const width = apart ? (str) => plain(str) + apart * Array.from(String(str)).length : plain;
+        const scrolls = canScroll && !styles.includes("justify");
+        const words = scrolls ? said : fitted(said, t.w, width, dots);
         // The foot of its capitals is ten px under the rectangle's top, for a font of ten points or less
         // (measured, for Geneva 10 and for the Monaco 9 line); taken to be its size under it for a larger one.
-        const foot = size <= 10 ? 10 : size;
+        // And never so low that the line is cut off: a face may give a large font a rectangle less tall than
+        // it (Green Eggs: 18 points in 16 px), having been made for a font that stood higher than ours.
+        const foot = Math.min(size <= 10 ? 10 : size, t.h - 2);
         // A scrolling line comes in at the right, crosses, and leaves at the left before it comes in again.
         // Herdr moves it (a transition, which runs without this being drawn again): the line is put where
         // it has got to, and at the timer's next tick is sent to the far end, to arrive when it is due.
@@ -556,29 +862,31 @@ export default class Audion {
         }
         // A face of our own may ask for a line in the middle of its rectangle (Brushed Metal's title).
         else if (t.center && wide < t.w) x = (t.w - wide) / 2;
-        el = el.child(
-          div()
-            .absolute()
-            .left(t.x)
-            .top(t.y)
-            .w(t.w)
-            .h(t.h)
-            .overflow_hidden()
-            .child(
-              div()
-                .id(scrolls ? `audion-line-${this.n}` : "audion-title")
-                .absolute()
-                .left(Math.round(x))
-                .when(scrolls, (d) => d.transition("left", { duration: ms, easing: "linear" }))
-                .top(foot - drop)
-                .font_family(family)
-                .text_size(size)
-                .line_height(`${line}px`)
-                .whitespace_nowrap()
-                .text_color(t.color)
-                .child(words),
-            ),
-        );
+        let mover = div()
+          .id(scrolls ? `audion-line-${this.n}` : "audion-title")
+          .absolute()
+          .left(Math.round(x))
+          .when(scrolls, (d) => d.transition("left", { duration: ms, easing: "linear" }))
+          .top(foot - drop)
+          .font_family(family)
+          .text_size(size)
+          .line_height(`${line}px`)
+          .whitespace_nowrap()
+          .text_color(t.color);
+        if (!bold && !apart) mover = mover.child(words);
+        else {
+          // Each character in its own place.
+          mover = mover.w(wide).h(line);
+          let at = 0;
+          for (const ch of Array.from(words)) {
+            if (ch !== " ") {
+              mover = mover.child(div().absolute().left(at).top(0).child(ch));
+              if (bold) mover = mover.child(div().absolute().left(at + 1).top(0).child(ch));
+            }
+            at += width(ch);
+          }
+        }
+        el = el.child(div().absolute().left(t.x).top(t.y).w(t.w).h(t.h).overflow_hidden().child(mover));
       }
     }
 
@@ -599,7 +907,7 @@ export default class Audion {
     const does = {
       play: s.ok && s.total > 0 && "play",
       pause: "play",
-      stop: going && "stop",
+      stop: going && !s.remote && "stop",
       rw: going && s.total > 1 && "prev",
       ff: going && s.total > 1 && "next",
       close: "quit",
@@ -649,6 +957,10 @@ export default class Audion {
 
     return el
       .on_size_change((size) => noteFloat(NAME, size))
+      // Dropped on the face: music is played, and a face's folder is made ready and shown.
+      .on_drop((e) => {
+        for (const path of e.paths ?? []) run(`sosumi.audion-${playsIn(path) ? "open" : "addface"}-${hexOf(path)}`);
+      })
       .on_mouse_up("left", (_e, cx) => {
         this.lit = null;
         cx.notify();

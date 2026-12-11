@@ -3,18 +3,25 @@
 #
 #     audion ~/Music/Some\ Album        every sound file in the folder, by name
 #     audion song.mp3
+#     audion http://server.name.com:8000    a stream, or anything else at an address (Open Stream…)
 #
 # What was playing is put away for it, as Audion's Open did. To have it to hand, an alias in
 # your shell's profile:
 #
 #     alias audion="$HOME/.config/herdr-app/mods/sosumi/bin/audion"
 #
-# Only music on this computer. Audion plays through cliamp, which has to be installed.
+# Audion plays through cliamp, which has to be installed.
 #
 # How: a command to a mod carries only its name, so the path goes in the name, as the hex of its
 # bytes ("sosumi.audion-open-<hex>": menubar.js, audion.js).
 set -eu
-[ $# -eq 1 ] || { echo "usage: audion FILE-OR-FOLDER" >&2; exit 64; }
+[ $# -eq 1 ] || { echo "usage: audion FILE-OR-FOLDER-OR-ADDRESS" >&2; exit 64; }
+case "$1" in
+*://*)
+    hex=$(printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n')
+    exec herdr-app do "sosumi.audion-stream-$hex" >/dev/null
+    ;;
+esac
 [ -e "$1" ] || { echo "audion: nothing at $1" >&2; exit 66; }
 if [ -d "$1" ]; then path=$(cd "$1" && pwd -P); else path=$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1"); fi
 hex=$(printf '%s' "$path" | od -An -v -tx1 | tr -d ' \n')
