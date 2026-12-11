@@ -183,7 +183,8 @@ Top to bottom, then what floats. Sizes are in the units Herdr's zoom multiplies.
   slanted 10; Monaco 9 to 14; ProFont; New York, Palatino, Times, Helvetica, Courier, Symbol,
   Capitals, Gadget, Hoefler Text, Sand, Skia, Techno, Textile), every glyph a set of whole
   pixels at its one size. `icons/` holds about 600 SVGs transcribed pixel for pixel from Mac OS
-  9 captures. `desktop-patterns/` and `desktop-pictures/` are Mac OS 9's, `themes/` holds a
+  9 captures. `desktop-patterns/` are Mac OS 9's, and `desktop-pictures/` are its desktop
+  pictures, most of them in Stephen Hackett's remasters from 512 Pixels. `themes/` holds a
   picture of each of its 25 themes, and `sounds/platinum/` its Platinum sound effects.
   `audion/faces/` holds two Audion faces. `bin/` has `simpletext`, `bbedit`, `pictureviewer`,
   `acrobat` and `audion`, shell scripts that open a file from a terminal.

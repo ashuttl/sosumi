@@ -9,11 +9,11 @@ else was measured, pixel by pixel, from Mac OS 9 running in an emulator. It beha
 too: a menu item flashes three times when you choose it, a window rolls up when you double-click
 its title bar, and a folder springs open when you hold a file over it.
 
-> “Beautiful. No words. They should've sent a poet.”
-> — [BBEdit](https://bsky.app/profile/bbedit.bsky.social/post/3n425qlg4ys2c)
-
-> “Very weird!”
-> — [John Siracusa](https://mastodon.social/@siracusa/117739624615097986)
+<p align="center">
+  <i>“Beautiful. No words. They should’ve sent a poet.”</i> — <a href="https://bsky.app/profile/bbedit.bsky.social/post/3n425qlg4ys2c">BBEdit</a><br>
+  <i>“Looks amazing and fun. Well done.”</i> — <a href="https://mastodon.social/@gruber/117763642999800477">John Gruber</a><br>
+  <i>“Very weird!”</i> — <a href="https://mastodon.social/@siracusa/117739624615097986">John Siracusa</a>
+</p>
 
 ![Sosumi the first time it comes up: Herdr's window with Stickies notes over it, saying what everything is](preview.png)
 
@@ -47,7 +47,9 @@ About This Computer lists your spaces and how many terminals each one has. Stick
 
 **Appearance.** The Appearance control panel has all 25 of Mac OS 9's themes. A theme changes the
 colors, the desktop picture and the system font together, and you can also change each one
-separately. The Sound tab turns on Mac OS 9's Platinum sound effects. The terminal's font and
+separately. Mac OS 9's desktop pictures are included, most of them in Stephen Hackett's
+[5K remasters](https://512pixels.net/projects/mac-os-9-5k-wallpapers/) from 512 Pixels. The Sound
+tab turns on Mac OS 9's Platinum sound effects. The terminal's font and
 colors are in the View menu: Monaco, ProFont, Courier or your own font, on a white or a black
 background.
 
@@ -150,8 +152,9 @@ Much of what it shows belongs to other people:
 - BBEdit belongs to Bare Bones Software.
 - Acrobat Reader, its name and its icons belong to Adobe. The reader here is not Adobe's program:
   it draws PDFs with poppler.
-- The remastered desktop pictures are by Stephen Hackett of
-  [512 Pixels](https://512pixels.net/projects/mac-os-9-5k-wallpapers/).
+- The desktop pictures are included as Stephen Hackett's remasters, from
+  [512 Pixels](https://512pixels.net/projects/mac-os-9-5k-wallpapers/), made smaller. Five are
+  Mac OS 9's own files.
 
 Other names and trademarks belong to their owners. No original font files are included: the
 fonts here are pixel-for-pixel bitmaps of each typeface at the sizes Mac OS drew it. None of
